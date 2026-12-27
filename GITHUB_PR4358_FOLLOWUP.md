@@ -41,6 +41,20 @@ Verified on `b9128949`:
 
 So the candidate-word port gives ≈+1.7–3.3% vs P1 (our old whole-row `52bfd8d` was +0.8–0.9% on `b9128949`, +1.2–1.3% on `ec81fa82`). Our `52bfd8d` stays only as a local A/B baseline; we are not proposing it. If you would rather land your `841d19ab75` first and have us update the STQ port on top, that works for us too. The STQ tensor commit (`648626e`) + P1 (`2ac1b9c`) stand alone as their own PR as you suggested.
 
+**3. Your standard `basalt-bench` matrix and upstream tests on our STQ port**
+
+Using your exact benchmark command (`--seed 7 -t conv,struct,prose -p 16384,65536 --gpu 0,1 --gpu-mode tensor --max-context 524288 --max-running 8 --spec 16 --vram-reserve-mib 1024 --vision`) with our STQ pack and `--kv int8`, ABBA (P1 → `99c4e97b` port):
+
+| | conv | struct | prose | pp16384 | pp65536 |
+|---|---:|---:|---:|---:|---:|
+| P1 (A1/A2 mean) | 116.25 tok/s | 443.12 tok/s | 83.03 tok/s | 2042 tok/s | 1794 tok/s |
+| port (B1/B2 mean) | 118.15 tok/s | 448.89 tok/s | 84.50 tok/s | 2013 tok/s | 1816 tok/s |
+| change | +1.64% | +1.30% | +1.77% | -1.43% | +1.22% |
+
+We also ran your `--kv nvfp4` on the STQ pack: it is ~1.2–1.7% faster per window than `--kv int8`, but on Muse Glimmer NVFP4 KV only compresses the 13 global layers while the 39 window rings stay fp16 (42.7 KiB/token vs int8's 27.6 KiB/token), and your own precision doc scores it worse against BF16 (KLD 0.0538 / 92.74% top-1 vs int8's 0.0493 / 93.09%), so we keep `--kv int8` for serving.
+
+Upstream tests on our port build: `ctest -L cpu` **169/169 pass**; `museglimmer_tensor_parity` (38 checks, incl. `--bench`), `museglimmer_attn_parity`, `museglimmer_glue_parity`, `museglimmer_stq_dense_parity`, `museglimmer_stq_prompt_parity`, `museglimmer_draft`, `museglimmer_batch_draft_tensor` and `museglimmer_kv_state` all pass with the STQ pack. Full detail, raw JSON, engine logs and test logs are in our benchmark bundle (`bench/STANDARD_MATRIX_REPORT.md`, available on request).
+
 Config, patches against `b9128949`, bilingual README (EN/ZH) and raw data: https://huggingface.co/MintoBHT/basalt-museglimmer-stq-tensor-2x5060ti (no weights).
 ```
 
@@ -82,6 +96,20 @@ mean KLD 配对差 `-0.000162`，远小于 `±0.0032` 误差棒；smoke（21 会
 | 代码 | 134.69 → 138.20（+2.61%） | 126.87 → 129.05（+1.72%） |
 
 即候选词移植约 +1.7–3.3%（对比 P1；旧整行 `52bfd8d` 在 `b9128949` 上 +0.8–0.9%，在 `ec81fa82` 上 +1.2–1.3%）。`52bfd8d` 只留作本地 A/B 对照，我们不打算提它。如果你更愿意先合入你的 `841d19ab75`、我们再在上面更新 STQ 移植，也完全可以。STQ tensor（`648626e`）+ P1（`2ac1b9c`）按你说的单独成 PR。
+
+**3. 用你的标准 `basalt-bench` 矩阵与上游测试验证我们的 STQ 移植**
+
+照抄你 PR 的命令（`--seed 7 -t conv,struct,prose -p 16384,65536 --gpu 0,1 --gpu-mode tensor --max-context 524288 --max-running 8 --spec 16 --vram-reserve-mib 1024 --vision`），仅换 STQ 包与 `--kv int8`，ABBA（P1 → `99c4e97b` port）：
+
+| | conv | struct | prose | pp16384 | pp65536 |
+|---|---:|---:|---:|---:|---:|
+| P1（A1/A2 均值） | 116.25 tok/s | 443.12 tok/s | 83.03 tok/s | 2042 tok/s | 1794 tok/s |
+| port（B1/B2 均值） | 118.15 tok/s | 448.89 tok/s | 84.50 tok/s | 2013 tok/s | 1816 tok/s |
+| 变化 | +1.64% | +1.30% | +1.77% | -1.43% | +1.22% |
+
+另外用 STQ 包跑了你的 `--kv nvfp4`：每窗口比 `--kv int8` 快约 1.2–1.7%，但 Muse Glimmer 的 NVFP4 KV 只压 13 层全局、39 层窗口仍 fp16（42.7 KiB/token，int8 为 27.6），而你自己的精度文档对 BF16 的评分也更差（KLD 0.0538 / top-1 92.74% vs int8 的 0.0493 / 93.09%），所以服务侧仍保留 `--kv int8`。
+
+上游测试：port 构建上 `ctest -L cpu` **169/169 全通过**；`museglimmer_tensor_parity`（38 checks，含 `--bench`）、`museglimmer_attn_parity`、`museglimmer_glue_parity`、`museglimmer_stq_dense_parity`、`museglimmer_stq_prompt_parity`、`museglimmer_draft`、`museglimmer_batch_draft_tensor`、`museglimmer_kv_state` 在 STQ 包下全部通过。完整数据、原始 JSON、引擎日志与测试日志见我们的基准包 `bench/STANDARD_MATRIX_REPORT.md`（需要可补传到 HF 仓）。
 
 配置、针对 `b9128949` 的补丁、双语 README（EN/ZH）与原始数据：https://huggingface.co/MintoBHT/basalt-museglimmer-stq-tensor-2x5060ti （不含权重）。
 ```
