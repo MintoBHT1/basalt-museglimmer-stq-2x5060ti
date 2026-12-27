@@ -30,6 +30,10 @@ on two 16 GB GPUs.
 - **GitHub share repo (config / patches / data)**: <https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti>
 - **Verification status**: the branch was rebased onto PR #4358 head `b9128949` (current main merged) and rebuilt clean on this machine (Windows / CUDA 12.8). It passes the three greedy bit-exact checks, `--max-running 2` concurrent requests and a quality-suite smoke run (details in 3.4). The production bat still points at the earlier clean build based on `ec81fa82`.
 
+## 0. Latest results (2026-12-28)
+
+Author-matched `basalt-bench` matrix, upstream parity/CPU tests, `--kv int8` vs `--kv nvfp4`, and a full side-by-side against PR #4358's author numbers: **[`bench/STANDARD_MATRIX_REPORT.md`](bench/STANDARD_MATRIX_REPORT.md)**. Summary: `99c4e97b` candidate-word head split adds +1.64% / +1.30% / +1.77% on conv/struct/prose over P1; `ctest -L cpu` 169/169 pass; our STQ + `--kv int8` reaches 85.7% / 87.4% / 82.4% of the author's NVFP4 decode rates (per-window +14.4–14.6%, attributable to the STQ pack's kernels, not tensor parallelism). PR follow-up draft: `GITHUB_PR4358_FOLLOWUP.md`.
+
 ## 1. What we ship
 
 Upstream PR #4358 implements two-card tensor mode for regular NVFP4, but **STQ_PAIR1 packs are explicitly rejected** (`gpu-mode tensor: STQ-Trellis packs run on one card or split mode`). The three commits below make STQ packs actually work across both cards and add two decode optimizations:

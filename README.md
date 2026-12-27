@@ -30,6 +30,22 @@ on two 16 GB GPUs.
 - **GitHub share repo (config / patches / data)**: <https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti>
 - **Verification status**: the branch was rebased onto PR #4358 head `b9128949` (current main merged) and rebuilt clean on this machine (Windows / CUDA 12.8). It passes the three greedy bit-exact checks, `--max-running 2` concurrent requests and a quality-suite smoke run (details in 3.4). The production bat still points at the earlier clean build based on `ec81fa82`.
 
+## 0. Latest results (2026-12-28): author-matched `basalt-bench` matrix + upstream tests + side-by-side vs PR #4358
+
+Full report with raw JSON and engine logs: **[`bench/STANDARD_MATRIX_REPORT.md`](bench/STANDARD_MATRIX_REPORT.md)** · PR follow-up comment draft: `GITHUB_PR4358_FOLLOWUP.md`.
+
+Author-matched matrix (`--seed 7 -t conv,struct,prose -p 16384,65536 --gpu 0,1 --gpu-mode tensor --max-context 524288 --max-running 8 --spec 16 --vram-reserve-mib 1024 --vision`, STQ pack + `--kv int8`, ABBA P1 → `99c4e97b` port):
+
+| | conv | struct | prose | pp16384 | pp65536 |
+|---|---:|---:|---:|---:|---:|
+| P1 | 116.25 tok/s | 443.12 tok/s | 83.03 tok/s | 2042 tok/s | 1794 tok/s |
+| `99c4e97b` port | 118.15 tok/s | 448.89 tok/s | 84.50 tok/s | 2013 tok/s | 1816 tok/s |
+| change | **+1.64%** | **+1.30%** | **+1.77%** | -1.43% | +1.22% |
+
+Side-by-side vs PR #4358's NVFP4 + `--kv nvfp4` tensor (137.85 / 513.75 / 102.55 tok/s, pp16k 4815 / pp65k 3812 tok/s): our STQ + `--kv int8` reaches 85.7% / 87.4% / 82.4% of the decode rates (per-window 33.41 / 34.49 / 33.25 ms vs 29.21 / 30.12 / 29.02 ms, a consistent +14.4–14.6%) and 41.8% / 47.6% on prefill. Our link is faster (2× Gen5 x8, AR 41 µs), so the gap comes from the STQ pack's kernels, not tensor parallelism.
+
+Upstream tests: `ctest -L cpu` **169/169 pass**; `museglimmer_tensor_parity` (38 checks incl. `--bench`), `attn_parity`, `glue_parity`, `stq_dense_parity`, `stq_prompt_parity`, `draft`, `batch_draft_tensor`, `kv_state` all pass with the STQ pack. `--kv int8` beats `--kv nvfp4` on KVD quality, speed and memory (27.6 vs 42.7 KiB/token), so serving keeps `--kv int8`. Details in `bench/STANDARD_MATRIX_REPORT.md` §1–§4.
+
 ## 1. What we ship
 
 Upstream PR #4358 implements two-card tensor mode for regular NVFP4, but **STQ_PAIR1 packs are explicitly rejected** (`gpu-mode tensor: STQ-Trellis packs run on one card or split mode`). The three commits below make STQ packs actually work across both cards and add two decode optimizations:
@@ -233,6 +249,22 @@ bench/port_ab/                           # P1 vs port (author's candidate-word h
 - **GitHub 分支（代码）**：<https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor>（基于 PR #4358 head `b9128949`，3 个提交，见下）
 - **GitHub 分享仓库（配置/补丁/数据）**：<https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti>
 - **验证状态**：本分支已重基到 PR #4358 新 head `b9128949`（合并了最新 main）并在本机（Windows/CUDA 12.8）重新 clean build；通过三项贪心 bit-exact、`--max-running 2` 双并发和 quality suite smoke（详见 3.4）。当前生产 bat 仍指向基于 `ec81fa82` 的旧 clean 构建。
+
+## 0. 最新完整测试结果（2026-12-28）：作者同款矩阵、上游测试、与 PR #4358 逐项对比
+
+完整报告、5 组原始 JSON 与引擎日志见 **[`bench/STANDARD_MATRIX_REPORT.md`](bench/STANDARD_MATRIX_REPORT.md)**；PR 跟进评论稿见 `GITHUB_PR4358_FOLLOWUP.md`。
+
+作者同款 `basalt-bench` 矩阵（STQ 包 + `--kv int8`，ABBA P1 → `99c4e97b` port）：
+
+| | conv | struct | prose | pp16384 | pp65536 |
+|---|---:|---:|---:|---:|---:|
+| P1 | 116.25 tok/s | 443.12 tok/s | 83.03 tok/s | 2042 tok/s | 1794 tok/s |
+| `99c4e97b` port | 118.15 tok/s | 448.89 tok/s | 84.50 tok/s | 2013 tok/s | 1816 tok/s |
+| 变化 | **+1.64%** | **+1.30%** | **+1.77%** | -1.43% | +1.22% |
+
+与作者 PR #4358 的 NVFP4 包 + `--kv nvfp4` tensor（137.85 / 513.75 / 102.55 tok/s，pp16k 4815 / pp65k 3812）并排：我们的 STQ + `--kv int8` 达到 decode 的 85.7% / 87.4% / 82.4%（每窗口 33.41 / 34.49 / 33.25 ms vs 29.21 / 30.12 / 29.02 ms，稳定慢 14.4–14.6%），prefill 为 41.8% / 47.6%。我方链路更强（双 Gen5 x8、AR 41 µs），差距来自 STQ 包内核而非双卡并行。
+
+上游测试：`ctest -L cpu` **169/169 全通过**；`museglimmer_tensor_parity`（38 checks，含 `--bench`）、`attn_parity`、`glue_parity`、`stq_dense_parity`、`stq_prompt_parity`、`draft`、`batch_draft_tensor`、`kv_state` 在 STQ 包下全部通过。`--kv int8` 在质量、速度、显存（27.6 vs 42.7 KiB/token）上均优于 `--kv nvfp4`，生产保持 int8。详见 `bench/STANDARD_MATRIX_REPORT.md` §1–§4。
 
 ## 1. 我们提交了什么
 

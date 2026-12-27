@@ -30,6 +30,10 @@ tags:
 - **GitHub 分享仓库（配置/补丁/数据）**：<https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti>
 - **验证状态**：本分支已重基到 PR #4358 新 head `b9128949`（合并了最新 main）并在本机（Windows/CUDA 12.8）重新 clean build；通过三项贪心 bit-exact、`--max-running 2` 双并发和 quality suite smoke（详见 3.4）。当前生产 bat 仍指向基于 `ec81fa82` 的旧 clean 构建。
 
+## 0. 最新完整测试结果（2026-12-28）
+
+作者同款 `basalt-bench` 标准矩阵、上游 parity/CPU 测试、`--kv int8` vs `--kv nvfp4`、以及与 PR #4358 作者数字的逐项对比：**[`bench/STANDARD_MATRIX_REPORT.md`](bench/STANDARD_MATRIX_REPORT.md)**。摘要：`99c4e97b` 候选词 head split 相对 P1 在 conv/struct/prose 上 +1.64% / +1.30% / +1.77%；`ctest -L cpu` 169/169 全通过；我们的 STQ + `--kv int8` 达到作者 NVFP4 decode 速度的 85.7% / 87.4% / 82.4%（每窗口慢 14.4–14.6%，来自 STQ 包内核而非双卡并行）。PR 跟进评论稿：`GITHUB_PR4358_FOLLOWUP.md`。
+
 ## 1. 我们提交了什么
 
 上游 PR #4358 为 Muse Glimmer 实现了普通 NVFP4 的双卡 tensor 模式，但 **STQ_PAIR1 pack 会被明确拒绝**（`gpu-mode tensor: STQ-Trellis packs run on one card or split mode`）。本工作的三个提交让它真正在两张卡上干活，并加上两项解码优化：

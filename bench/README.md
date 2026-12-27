@@ -11,3 +11,11 @@ These are the original JSON outputs of `gen5_ab_bench.py` used for the tables in
 - `probe_gen5_link_and_allreduce.log`: `p2_audit_probe` on the two cards after BIOS Gen5 fix (link bandwidth, all-reduce timings)
 
 All runs: `temperature=0`, `max_tokens=1024`, two prompts (prose = tensor-parallelism explanation, 373 tokens; code = thread-safe LRU cache with TTL + unittest), one request at a time with `--max-running 2`, warm-up request before six measured rounds per pass, and the two passes in opposite version order (ABBA). Absolute tok/s differ between sessions (draft acceptance depends on prompt/session state); only compare versions inside the same ABBA session.
+
+## 2026-12-28: author-matched standard matrix + upstream tests + side-by-side vs PR #4358
+
+- **`STANDARD_MATRIX_REPORT.md`** — full report: `--kv` comparison, author-matched ABBA matrix, upstream parity/CPU test results, and detailed side-by-side against PR #4358 (absolute speed, relative gains, quality KLD, test coverage).
+- `A1_P1_int8.json`, `B1_port_int8.json`, `B2_port_int8.json`, `A2_P1_int8.json` — ABBA runs of the exact PR #4358 command on the STQ pack with `--kv int8` (P1 vs `99c4e97b` candidate-word head split).
+- `C1_port_nvfp4.json` — same port with `--kv nvfp4` for the KV format comparison.
+- `logs_A1_P1_int8/`, `logs_B1_port_int8/`, `logs_B2_port_int8/`, `logs_A2_P1_int8/`, `logs_C1_port_nvfp4/` — engine and draft logs for each run.
+- `../GITHUB_PR4358_FOLLOWUP.md` — bilingual follow-up comment draft for PR #4358, including these numbers.
