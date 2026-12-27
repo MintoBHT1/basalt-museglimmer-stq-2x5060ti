@@ -123,10 +123,37 @@ Per-pass direction agrees:
 | Build | clean rebuild, Windows / CUDA 12.8 (local compatibility hacks not in patches) |
 | Greedy bit-exact | `5dd272b4f316` / `19581e27de7c` / `0daadf7a5631` all equal |
 | `--max-running 2` concurrent | both responses `5dd272b4f316` |
-| Quality-suite smoke (21 conv / 20,894 rows, `--kv int8 --spec 0`) | split mean KLD `0.119382 ± 0.012957`; tensor `0.119009 ± 0.012992`; Δ `-0.000373` (well inside the error bar) |
+| Quality-suite smoke (21 conv / 20,894 rows) | split mean KLD `0.119382 ± 0.012957`; tensor `0.119009 ± 0.012992`; Δ `-0.000373` (well inside the error bar) |
+| **Quality-suite full** (417 conv / 322,164 rows, `--kv int8 --spec 0`, `ref_glimmer15_bf16_assistant.safetensors`) | split mean KLD `0.113232 ± 0.003244`, top-1 `89.698%`, PPL ratio `1.13425`; tensor mean KLD `0.113070 ± 0.003244`, top-1 `89.704%`, PPL ratio `1.13450`; ΔKLD `-0.000162` (well inside the `±0.0032` error bar), Δtop-1 `+0.006 pt` |
+| Quality-suite wall time, same 417 conversations | split 1316.5 s vs tensor 914.8 s (tensor also finishes the gate faster because both cards split each layer) |
 | Engine log | `STQ_PAIR1 tensor-sharded across 2 cards`, `layers 0-51 (tensor shard 0/2)` and `shard 1/2`, `STQ all-reduce over host memory` |
 
-Raw JSON and logs: `bench/newhead/`. The A/B throughput tables in 3.1–3.2 were measured on `ec81fa82`; throughput on `b9128949` has not been re-benchmarked yet. Upstream also asked for a full quality-suite or KLD run of the STQ tensor path against split/one-card; the smoke run above is the first step (a full run takes about 35–40 minutes on this box).
+Raw JSON and logs: `bench/newhead/` (smoke) and `bench/newhead/full/` (full quality-suite run). The A/B throughput tables in 3.1–3.2 were measured on `ec81fa82`; 3.6 re-runs the P1 vs P1+Head Split ABBA on `b9128949`.
+
+### 3.5 Main-head split: our patch vs the author's `ours` branch
+
+The author noted he also has a main-head split on his fork's `ours` branch (`841d19ab75`, 2026-12-23, 13 files, +414/−30, based on `a246a92750`) and asked to compare before opening a duplicate PR. Code-level comparison:
+
+| | our `03-headsplit-main-head.patch` (`52bfd8d`) | author's `ours` `841d19ab75` |
+|---|---|---|
+| Pack formats | STQ_PAIR1 head path (`wgemm` + `softcap_rows(ld_out)`) | NVFP4 only: `window_gemm::cut_rows()` returns 0 unless `Format::Nvfp4`, `n == 1`, `Store` |
+| What crosses PCIe per window | whole rows `[r0, V)` from card 1 to card 0: 97,664 × f32 = 381.5 KiB per row (pinned D2H, then 2D H2D); ≈28 µs/row at the measured 27.5/25.5 GB/s, ≈0.44 ms for a 17-row window | only each row's first k words (greedy k=1; sampling top-k ≤ 64), a few hundred bytes; the sampler merges both cards' candidate lists (`sampler_rows_share` / `first_words`); whole rows only on fallback (requested logits, history/penalties, grammar mask, wide top-k) |
+| Size | 8 files, +147/−32 | 13 files, +414/−30 (adds sampler kernels + a draft test) |
+| Base | `b9128949` (current PR #4358 head) | `a246a92750` (90 commits ahead / 1100 behind `b9128949` on 2026-12-27) |
+| Measured gain | +1.31% prose / +1.18% code (ABBA, `ec81fa82`; see 3.6 for `b9128949`) | not built/run in this environment |
+
+Assessment: for STQ the author's version cannot run as written because the STQ head uses its own gemm path rather than NVFP4 `window_gemm`; his candidate-word scheme moves far fewer bytes on narrow draws (greedy / top-k ≤ 64) and is the better long-term form once ported to STQ. Our patch is the working STQ implementation with bit-exact and full-KLD evidence; we are happy to defer to his design for NVFP4 and/or port the candidate-word path to STQ once we agree on a common base and one PR.
+
+### 3.6 Throughput ABBA on `b9128949`: P1 vs P1 + Head Split (median of 12 samples, tok/s)
+
+Same two prompts and procedure as 3.1–3.2 (`temperature=0`, `max_tokens=1024`, 1 warmup + 6 rounds per pass, order A1-B1-B2-A2); P1-only built from `2ac1b9c`, Head Split from `52bfd8d`.
+
+| Version | Prose | Code |
+|---|---|---|
+| P1 | 115.20 | 133.21 |
+| **P1 + Head Split** | **116.13 (+0.81%)** | **134.37 (+0.87%)** |
+
+Per-pass direction agrees: prose pass 1 114.92 → 116.09 (+1.01%), pass 2 116.38 vs 115.44 (+0.81%); code pass 1 132.89 → 134.31 (+1.07%), pass 2 134.37 vs 133.40 (+0.73%). Greedy responses are identical across all four passes (`951888b63adf` prose / `ab5984bdd55b` code). Absolute tok/s differs from 3.2 because sessions differ; the Head Split gain on this head (+0.8–0.9%) is slightly smaller than on `ec81fa82` (+1.2–1.3%) but consistent in sign and across both prompts. Raw JSON: `bench/newhead/abba/`.
 
 ## 4. How to apply the patches
 
@@ -165,6 +192,8 @@ patches/02-fused-decode-allreduce.patch  # P1 fused decode all-reduce (bit-exact
 patches/03-headsplit-main-head.patch     # main LM head split across both cards (bit-exact)
 bench/                                   # raw A/B JSON and probe logs (tables above reproducible)
 bench/newhead/                           # b9128949 rebase: greedy JSON, quality-suite smoke JSON and engine logs
+bench/newhead/full/                      # full 417-conversation quality-suite JSON + engine logs (split & tensor)
+bench/newhead/abba/                      # b9128949 throughput ABBA JSON + serve logs (P1 vs P1+Head Split)
 ```
 
 ## 6. Credits

@@ -123,10 +123,37 @@ basalt-headsplit.exe serve "%MODEL%" --python "%PY%" --alias muse393 ^
 | 构建 | clean rebuild，Windows / CUDA 12.8（本地兼容 hack 不在补丁里） |
 | 贪心 bit-exact | `5dd272b4f316` / `19581e27de7c` / `0daadf7a5631` 全等 |
 | `--max-running 2` 双并发 | 两路响应均为 `5dd272b4f316` |
-| quality suite smoke（21 会话 / 20,894 行，`--kv int8 --spec 0`） | split mean KLD `0.119382 ± 0.012957`；tensor `0.119009 ± 0.012992`；Δ `-0.000373`（远小于误差棒） |
+| quality suite smoke（21 会话 / 20,894 行） | split mean KLD `0.119382 ± 0.012957`；tensor `0.119009 ± 0.012992`；Δ `-0.000373`（远小于误差棒） |
+| **quality suite 全量**（417 会话 / 322,164 行，`--kv int8 --spec 0`，`ref_glimmer15_bf16_assistant.safetensors`） | split mean KLD `0.113232 ± 0.003244`，top-1 `89.698%`，PPL ratio `1.13425`；tensor mean KLD `0.113070 ± 0.003244`，top-1 `89.704%`，PPL ratio `1.13450`；ΔKLD `-0.000162`（远小于 `±0.0032` 误差棒），Δtop-1 `+0.006 pt` |
+| quality suite 同 417 会话墙钟 | split 1316.5 s vs tensor 914.8 s（双卡切分每层，跑 gate 本身也更快） |
 | 引擎日志 | `STQ_PAIR1 tensor-sharded across 2 cards`，`layers 0-51 (tensor shard 0/2)` 与 `shard 1/2`，`STQ all-reduce over host memory` |
 
-原始 JSON 与日志在 `bench/newhead/`。3.1–3.2 的吞吐 A/B 表是在 `ec81fa82` 上测的，`b9128949` 尚未重新跑吞吐对比。上游还建议补一次 STQ tensor 对 split/单卡的完整 quality suite 或 KLD；上面的 smoke 是第一步（本机完整跑一遍约 35–40 分钟）。
+原始 JSON 与日志在 `bench/newhead/`（smoke）和 `bench/newhead/full/`（全量）。3.1–3.2 的吞吐 A/B 表是在 `ec81fa82` 上测的；3.6 在 `b9128949` 上重跑 P1 vs P1+Head Split 的 ABBA。
+
+### 3.5 主 head 双卡切分：我们的补丁 vs 作者的 `ours` 分支
+
+作者提到他在 fork 的 `ours` 分支也有主 head 切分（`841d19ab75`，2026-12-23，13 文件，+414/−30，基于 `a246a92750`），希望先对比再提 PR 避免重复。代码层面的对比：
+
+| | 我们的 `03-headsplit-main-head.patch`（`52bfd8d`） | 作者的 `ours` `841d19ab75` |
+|---|---|---|
+| 适用 pack | STQ_PAIR1 head 路径（`wgemm` + `softcap_rows(ld_out)`） | 仅 NVFP4：`window_gemm::cut_rows()` 只在 `Format::Nvfp4`、`n == 1`、`Store` 时返回非 0 |
+| 每个窗口过 PCIe 的量 | 卡 1 整行 `[r0, V)` 回传卡 0：97,664 × f32 = 381.5 KiB/行（pinned D2H 再 2D H2D）；按实测 27.5/25.5 GB/s ≈28 µs/行，17 行窗口 ≈0.44 ms | 只回传每行前 k 个候选词（greedy k=1；采样 top-k ≤ 64），几百字节；采样器合并两张卡的候选表（`sampler_rows_share` / `first_words`）；只有回退场景（请求 logits、history/penalties、grammar mask、宽 top-k）才整行回传 |
+| 规模 | 8 文件，+147/−32 | 13 文件，+414/−30（含采样 kernel 与一个 draft 测试） |
+| 基线 | `b9128949`（PR #4358 当前 head） | `a246a92750`（2026-12-27 时相对 `b9128949` 领先 90 / 落后 1100 提交） |
+| 实测收益 | +1.31% 文字 / +1.18% 代码（ABBA，`ec81fa82`；`b9128949` 见 3.6） | 本环境未编译/未跑 |
+
+评价：作者的版本对 STQ 不能直接运行（STQ head 走自己的 gemm 路径，不是 NVFP4 `window_gemm`）；但他的“只传候选词”方案在窄采样（greedy / top-k ≤ 64）下字节量远小于整行回传，移植到 STQ 上是更好的长期形态。我们的补丁是目前可运行的 STQ 实现，有 bit-exact 与全量 KLD 证据；NVFP4 上愿意以他的方案为准，并在确定共同基线和唯一 PR 后把候选词路径移植到 STQ。
+
+### 3.6 `b9128949` 上的吞吐 ABBA：P1 vs P1 + Head Split（12 样本中位数，tok/s）
+
+prompt 与流程同 3.1–3.2（`temperature=0`、`max_tokens=1024`、每轮 1 warmup + 6 rounds、顺序 A1-B1-B2-A2）；P1-only 由 `2ac1b9c` 构建，Head Split 由 `52bfd8d` 构建。
+
+| 版本 | 文字 | 代码 |
+|---|---|---|
+| P1 | 115.20 | 133.21 |
+| **P1 + Head Split** | **116.13（+0.81%）** | **134.37（+0.87%）** |
+
+两轮方向一致：文字 pass1 114.92 → 116.09（+1.01%），pass2 116.38 vs 115.44（+0.81%）；代码 pass1 132.89 → 134.31（+1.07%），pass2 134.37 vs 133.40（+0.73%）。四次 pass 的贪心输出完全一致（文字 `951888b63adf` / 代码 `ab5984bdd55b`）。绝对 tok/s 与 3.2 不同是因为会话不同；该 head 上 Head Split 收益（+0.8–0.9%）略小于 `ec81fa82` 上的 +1.2–1.3%，但方向一致且两个 prompt 都成立。原始 JSON：`bench/newhead/abba/`。
 
 ## 4. 如何应用补丁
 
@@ -165,6 +192,8 @@ patches/02-fused-decode-allreduce.patch  # P1 融合 decode all-reduce（bit-exa
 patches/03-headsplit-main-head.patch     # 主 LM Head 双卡切分（bit-exact）
 bench/                                   # 原始 A/B JSON、探针日志（可复算上面的表）
 bench/newhead/                           # b9128949 重基验证：贪心 JSON、quality smoke JSON 与引擎日志
+bench/newhead/full/                      # 完整 417 会话 quality suite JSON + 引擎日志（split / tensor）
+bench/newhead/abba/                      # b9128949 吞吐 ABBA JSON + serve 日志（P1 vs P1+Head Split）
 ```
 
 ## 6. 致谢与引用

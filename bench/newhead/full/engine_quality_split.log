@@ -1,0 +1,620 @@
+basalt: system: Windows, CUDA driver 13.3 / runtime 12.8
+basalt: gpus: split; RTX 5060 Ti (nvidia-smi 0) main; RTX 5060 Ti (nvidia-smi 1) split (main card first)
+basalt load: planning
+basalt museglimmer: weights: 10.47 GiB of STQ_PAIR1 + NVFP4 over 2 cards; context 36864 x 1 sessions
+basalt load: total 11237777832
+basalt load: weights 0 11237777832
+basalt load: share cuda0 0 11024520608
+basalt load: share cuda1 0 213257224
+basalt load: stages cuda0, cuda1
+basalt load: into cuda0
+basalt load: weights 117440512 11237777832
+basalt load: share cuda0 117440512 11024520608
+basalt load: weights 234881024 11237777832
+basalt load: share cuda0 234881024 11024520608
+basalt load: weights 352321536 11237777832
+basalt load: share cuda0 352321536 11024520608
+basalt load: weights 469762048 11237777832
+basalt load: share cuda0 469762048 11024520608
+basalt load: weights 587202560 11237777832
+basalt load: share cuda0 587202560 11024520608
+basalt load: weights 704643072 11237777832
+basalt load: share cuda0 704643072 11024520608
+basalt load: weights 823816196 11237777832
+basalt load: share cuda0 823816196 11024520608
+basalt load: weights 941256708 11237777832
+basalt load: share cuda0 941256708 11024520608
+basalt load: weights 1058697220 11237777832
+basalt load: share cuda0 1058697220 11024520608
+basalt load: weights 1176137732 11237777832
+basalt load: share cuda0 1176137732 11024520608
+basalt load: weights 1293578244 11237777832
+basalt load: share cuda0 1293578244 11024520608
+basalt load: weights 1411018756 11237777832
+basalt load: share cuda0 1411018756 11024520608
+basalt load: weights 1530191880 11237777832
+basalt load: share cuda0 1530191880 11024520608
+basalt load: weights 1649839112 11237777832
+basalt load: share cuda0 1649839112 11024520608
+basalt load: weights 1771563024 11237777832
+basalt load: share cuda0 1771563024 11024520608
+basalt load: weights 1891210264 11237777832
+basalt load: share cuda0 1891210264 11024520608
+basalt load: weights 2020123680 11237777832
+basalt load: share cuda0 2020123680 11024520608
+basalt load: weights 2141102112 11237777832
+basalt load: share cuda0 2141102112 11024520608
+basalt load: weights 2261920808 11237777832
+basalt load: share cuda0 2261920808 11024520608
+basalt load: weights 2385721392 11237777832
+basalt load: share cuda0 2385721392 11024520608
+basalt load: weights 2512558136 11237777832
+basalt load: share cuda0 2512558136 11024520608
+basalt load: weights 2632205368 11237777832
+basalt load: share cuda0 2632205368 11024520608
+basalt load: weights 2759413824 11237777832
+basalt load: share cuda0 2759413824 11024520608
+basalt load: weights 2872773704 11237777832
+basalt load: share cuda0 2872773704 11024520608
+basalt load: weights 2995731528 11237777832
+basalt load: share cuda0 2995731528 11024520608
+basalt load: weights 3124111440 11237777832
+basalt load: share cuda0 3124111440 11024520608
+basalt load: weights 3249509464 11237777832
+basalt load: share cuda0 3249509464 11024520608
+basalt load: weights 3363722336 11237777832
+basalt load: share cuda0 3363722336 11024520608
+basalt load: weights 3490504800 11237777832
+basalt load: share cuda0 3490504800 11024520608
+basalt load: weights 3619310696 11237777832
+basalt load: share cuda0 3619310696 11024520608
+basalt load: weights 3747690608 11237777832
+basalt load: share cuda0 3747690608 11024520608
+basalt load: weights 3870210160 11237777832
+basalt load: share cuda0 3870210160 11024520608
+basalt load: weights 3984753784 11237777832
+basalt load: share cuda0 3984753784 11024520608
+basalt load: weights 4100509824 11237777832
+basalt load: share cuda0 4100509824 11024520608
+basalt load: weights 4227620992 11237777832
+basalt load: share cuda0 4227620992 11024520608
+basalt load: weights 4343377032 11237777832
+basalt load: share cuda0 4343377032 11024520608
+basalt load: weights 4461635728 11237777832
+basalt load: share cuda0 4461635728 11024520608
+basalt load: weights 4588746896 11237777832
+basalt load: share cuda0 4588746896 11024520608
+basalt load: weights 4707005592 11237777832
+basalt load: share cuda0 4707005592 11024520608
+basalt load: weights 4832399520 11237777832
+basalt load: share cuda0 4832399520 11024520608
+basalt load: weights 4953116832 11237777832
+basalt load: share cuda0 4953116832 11024520608
+basalt load: weights 5075954856 11237777832
+basalt load: share cuda0 5075954856 11024520608
+basalt load: weights 5194724528 11237777832
+basalt load: share cuda0 5194724528 11024520608
+basalt load: weights 5308962992 11237777832
+basalt load: share cuda0 5308962992 11024520608
+basalt load: weights 5433889976 11237777832
+basalt load: share cuda0 5433889976 11024520608
+basalt load: weights 5548377272 11237777832
+basalt load: share cuda0 5548377272 11024520608
+basalt load: weights 5669564608 11237777832
+basalt load: share cuda0 5669564608 11024520608
+basalt load: weights 5796076744 11237777832
+basalt load: share cuda0 5796076744 11024520608
+basalt load: weights 5912640712 11237777832
+basalt load: share cuda0 5912640712 11024520608
+basalt load: weights 6037555408 11237777832
+basalt load: share cuda0 6037555408 11024520608
+basalt load: weights 6156325080 11237777832
+basalt load: share cuda0 6156325080 11024520608
+basalt load: weights 6270563544 11237777832
+basalt load: share cuda0 6270563544 11024520608
+basalt load: weights 6396342496 11237777832
+basalt load: share cuda0 6396342496 11024520608
+basalt load: weights 6517059808 11237777832
+basalt load: share cuda0 6517059808 11024520608
+basalt load: weights 6641974504 11237777832
+basalt load: share cuda0 6641974504 11024520608
+basalt load: weights 6771042544 11237777832
+basalt load: share cuda0 6771042544 11024520608
+basalt load: weights 6893836528 11237777832
+basalt load: share cuda0 6893836528 11024520608
+basalt load: weights 7017153784 11237777832
+basalt load: share cuda0 7017153784 11024520608
+basalt load: weights 7135923456 11237777832
+basalt load: share cuda0 7135923456 11024520608
+basalt load: weights 7252238592 11237777832
+basalt load: share cuda0 7252238592 11024520608
+basalt load: weights 7377165576 11237777832
+basalt load: share cuda0 7377165576 11024520608
+basalt load: weights 7499959560 11237777832
+basalt load: share cuda0 7499959560 11024520608
+basalt load: weights 7622371600 11237777832
+basalt load: share cuda0 7622371600 11024520608
+basalt load: weights 7738815768 11237777832
+basalt load: share cuda0 7738815768 11024520608
+basalt load: weights 7859533080 11237777832
+basalt load: share cuda0 7859533080 11024520608
+basalt load: weights 7982850336 11237777832
+basalt load: share cuda0 7982850336 11024520608
+basalt load: weights 8109797672 11237777832
+basalt load: share cuda0 8109797672 11024520608
+basalt load: weights 8230571304 11237777832
+basalt load: share cuda0 8230571304 11024520608
+basalt load: weights 8349997360 11237777832
+basalt load: share cuda0 8349997360 11024520608
+basalt load: weights 8470714672 11237777832
+basalt load: share cuda0 8470714672 11024520608
+basalt load: weights 8593552696 11237777832
+basalt load: share cuda0 8593552696 11024520608
+basalt load: weights 8710245696 11237777832
+basalt load: share cuda0 8710245696 11024520608
+basalt load: weights 8823632192 11237777832
+basalt load: share cuda0 8823632192 11024520608
+basalt load: weights 8948559176 11237777832
+basalt load: share cuda0 8948559176 11024520608
+basalt load: weights 9065123144 11237777832
+basalt load: share cuda0 9065123144 11024520608
+basalt load: weights 9188706640 11237777832
+basalt load: share cuda0 9188706640 11024520608
+basalt load: weights 9316869464 11237777832
+basalt load: share cuda0 9316869464 11024520608
+basalt load: weights 9435510104 11237777832
+basalt load: share cuda0 9435510104 11024520608
+basalt load: weights 9555685728 11237777832
+basalt load: share cuda0 9555685728 11024520608
+basalt load: weights 9668491624 11237777832
+basalt load: share cuda0 9668491624 11024520608
+basalt load: weights 9796578664 11237777832
+basalt load: share cuda0 9796578664 11024520608
+basalt load: weights 9918990704 11237777832
+basalt load: share cuda0 9918990704 11024520608
+basalt load: weights 10041784696 11237777832
+basalt load: share cuda0 10041784696 11024520608
+basalt load: weights 10162558328 11237777832
+basalt load: share cuda0 10162558328 11024520608
+basalt load: weights 10276020608 11237777832
+basalt load: share cuda0 10276020608 11024520608
+basalt load: weights 10396737920 11237777832
+basalt load: share cuda0 10396737920 11024520608
+basalt load: weights 10525539720 11237777832
+basalt load: share cuda0 10525539720 11024520608
+basalt load: weights 10644309392 11237777832
+basalt load: share cuda0 10644309392 11024520608
+basalt load: weights 10758560144 11237777832
+basalt load: share cuda0 10758560144 11024520608
+basalt load: weights 10875004312 11237777832
+basalt load: share cuda0 10875004312 11024520608
+basalt load: weights 10999874968 11237777832
+basalt load: share cuda0 10999874968 11024520608
+basalt load: share cuda0 11024520608 11024520608
+basalt load: into cuda1
+basalt load: weights 11113509280 11237777832
+basalt load: share cuda1 88988672 213257224
+basalt load: weights 11227832736 11237777832
+basalt load: share cuda1 203312128 213257224
+basalt load: share cuda1 213257224 213257224
+basalt museglimmer: KV pool: 0.47 GiB over the cards for the running slots' logits (66 MiB each at least), rings and cells, 36864 positions in all (6.9 KiB each)
+basalt load: weights 11237777832 11237777832
+basalt: gpus: RTX 5060 Ti layers 0-50, embedding, head; RTX 5060 Ti layers 51-51
+basalt serve: 3120 MiB of VRAM free with everything loaded
+basalt serve: prompt 209 tokens = 0 reused + 209 read in 269 ms (775.6 tok/s), net read in 269 ms (775.7 tok/s), 2753 generated in 8678 ms (317.2 tok/s), drafts accepted 2580 of 2580, 0 checkpoints
+basalt serve: prompt 241 tokens = 0 reused + 241 read in 324 ms (743.2 tok/s), net read in 324 ms (743.2 tok/s), 767 generated in 2335 ms (328.5 tok/s), drafts accepted 719 of 719, 0 checkpoints
+basalt serve: prompt 246 tokens = 0 reused + 246 read in 324 ms (759.6 tok/s), net read in 324 ms (759.6 tok/s), 947 generated in 2846 ms (332.7 tok/s), drafts accepted 887 of 887, 0 checkpoints
+basalt serve: prompt 290 tokens = 0 reused + 290 read in 350 ms (828.8 tok/s), net read in 350 ms (828.8 tok/s), 1339 generated in 4087 ms (327.6 tok/s), drafts accepted 1255 of 1255, 0 checkpoints
+basalt serve: prompt 249 tokens = 0 reused + 249 read in 268 ms (927.8 tok/s), net read in 268 ms (927.8 tok/s), 1400 generated in 4351 ms (321.8 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 208 tokens = 0 reused + 208 read in 267 ms (779.1 tok/s), net read in 267 ms (779.2 tok/s), 918 generated in 2868 ms (320.1 tok/s), drafts accepted 860 of 860, 0 checkpoints
+basalt serve: prompt 231 tokens = 0 reused + 231 read in 271 ms (850.9 tok/s), net read in 271 ms (850.9 tok/s), 2137 generated in 6706 ms (318.7 tok/s), drafts accepted 2003 of 2003, 0 checkpoints
+basalt serve: prompt 167 tokens = 0 reused + 167 read in 308 ms (541.9 tok/s), net read in 308 ms (541.9 tok/s), 1043 generated in 3136 ms (332.5 tok/s), drafts accepted 977 of 977, 0 checkpoints
+basalt serve: prompt 167 tokens = 0 reused + 167 read in 263 ms (634.8 tok/s), net read in 263 ms (634.9 tok/s), 1400 generated in 4415 ms (317.1 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 216 tokens = 0 reused + 216 read in 315 ms (686.5 tok/s), net read in 315 ms (686.5 tok/s), 1400 generated in 4294 ms (326.0 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 208 tokens = 0 reused + 208 read in 263 ms (789.7 tok/s), net read in 263 ms (789.8 tok/s), 1400 generated in 4342 ms (322.4 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 362 tokens = 0 reused + 362 read in 365 ms (991.4 tok/s), net read in 365 ms (991.4 tok/s), 331 generated in 1094 ms (302.7 tok/s), drafts accepted 310 of 310, 0 checkpoints
+basalt serve: prompt 253 tokens = 0 reused + 253 read in 319 ms (792.0 tok/s), net read in 319 ms (792.0 tok/s), 1400 generated in 4280 ms (327.1 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 434 tokens = 0 reused + 434 read in 475 ms (914.2 tok/s), net read in 475 ms (914.2 tok/s), 481 generated in 1454 ms (330.8 tok/s), drafts accepted 450 of 450, 0 checkpoints
+basalt serve: prompt 251 tokens = 0 reused + 251 read in 267 ms (938.9 tok/s), net read in 267 ms (938.9 tok/s), 1400 generated in 4266 ms (328.2 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 166 tokens = 0 reused + 166 read in 315 ms (527.2 tok/s), net read in 315 ms (527.2 tok/s), 1082 generated in 3254 ms (332.6 tok/s), drafts accepted 1014 of 1014, 0 checkpoints
+basalt serve: prompt 163 tokens = 0 reused + 163 read in 262 ms (623.0 tok/s), net read in 262 ms (623.0 tok/s), 2463 generated in 7754 ms (317.7 tok/s), drafts accepted 2309 of 2309, 0 checkpoints
+basalt serve: prompt 343 tokens = 0 reused + 343 read in 418 ms (820.4 tok/s), net read in 418 ms (820.4 tok/s), 162 generated in 516 ms (313.8 tok/s), drafts accepted 151 of 151, 0 checkpoints
+basalt serve: prompt 218 tokens = 0 reused + 218 read in 270 ms (806.7 tok/s), net read in 270 ms (806.7 tok/s), 1400 generated in 4254 ms (329.1 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 245 tokens = 0 reused + 245 read in 324 ms (755.4 tok/s), net read in 324 ms (755.4 tok/s), 1400 generated in 4211 ms (332.5 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 175 tokens = 0 reused + 175 read in 317 ms (552.3 tok/s), net read in 317 ms (552.3 tok/s), 1400 generated in 4315 ms (324.4 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 168 tokens = 0 reused + 168 read in 307 ms (546.5 tok/s), net read in 307 ms (546.5 tok/s), 987 generated in 2961 ms (333.4 tok/s), drafts accepted 925 of 925, 0 checkpoints
+basalt serve: prompt 270 tokens = 0 reused + 270 read in 348 ms (775.9 tok/s), net read in 348 ms (775.9 tok/s), 464 generated in 1429 ms (324.8 tok/s), drafts accepted 435 of 435, 0 checkpoints
+basalt serve: prompt 266 tokens = 0 reused + 266 read in 409 ms (650.2 tok/s), net read in 409 ms (650.2 tok/s), 1400 generated in 4166 ms (336.0 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 229 tokens = 0 reused + 229 read in 268 ms (852.9 tok/s), net read in 268 ms (853.0 tok/s), 569 generated in 1785 ms (318.8 tok/s), drafts accepted 533 of 533, 0 checkpoints
+basalt serve: prompt 203 tokens = 0 reused + 203 read in 315 ms (643.8 tok/s), net read in 315 ms (643.8 tok/s), 739 generated in 2248 ms (328.8 tok/s), drafts accepted 692 of 692, 0 checkpoints
+basalt serve: prompt 299 tokens = 0 reused + 299 read in 417 ms (717.5 tok/s), net read in 417 ms (717.5 tok/s), 2229 generated in 6985 ms (319.1 tok/s), drafts accepted 2089 of 2089, 0 checkpoints
+basalt serve: prompt 242 tokens = 0 reused + 242 read in 268 ms (901.9 tok/s), net read in 268 ms (901.9 tok/s), 1082 generated in 3254 ms (332.5 tok/s), drafts accepted 1014 of 1014, 0 checkpoints
+basalt serve: prompt 170 tokens = 0 reused + 170 read in 307 ms (553.5 tok/s), net read in 307 ms (553.5 tok/s), 1764 generated in 5406 ms (326.3 tok/s), drafts accepted 1653 of 1653, 0 checkpoints
+basalt serve: prompt 241 tokens = 0 reused + 241 read in 325 ms (741.6 tok/s), net read in 325 ms (741.6 tok/s), 1400 generated in 4218 ms (331.9 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 262 tokens = 0 reused + 262 read in 407 ms (643.6 tok/s), net read in 407 ms (643.6 tok/s), 1400 generated in 4252 ms (329.3 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 198 tokens = 0 reused + 198 read in 265 ms (746.7 tok/s), net read in 265 ms (746.7 tok/s), 1400 generated in 4422 ms (316.6 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 213 tokens = 0 reused + 213 read in 324 ms (657.7 tok/s), net read in 324 ms (657.7 tok/s), 1558 generated in 4902 ms (317.9 tok/s), drafts accepted 1460 of 1460, 0 checkpoints
+basalt serve: prompt 364 tokens = 0 reused + 364 read in 423 ms (860.1 tok/s), net read in 423 ms (860.2 tok/s), 279 generated in 858 ms (325.2 tok/s), drafts accepted 261 of 261, 0 checkpoints
+basalt serve: prompt 178 tokens = 0 reused + 178 read in 266 ms (669.2 tok/s), net read in 266 ms (669.3 tok/s), 2144 generated in 6683 ms (320.8 tok/s), drafts accepted 2010 of 2010, 0 checkpoints
+basalt serve: prompt 180 tokens = 0 reused + 180 read in 318 ms (565.3 tok/s), net read in 318 ms (565.4 tok/s), 1400 generated in 4201 ms (333.2 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 232 tokens = 0 reused + 232 read in 270 ms (858.4 tok/s), net read in 270 ms (858.4 tok/s), 872 generated in 2746 ms (317.5 tok/s), drafts accepted 817 of 817, 0 checkpoints
+basalt serve: prompt 228 tokens = 0 reused + 228 read in 271 ms (840.3 tok/s), net read in 271 ms (840.4 tok/s), 1400 generated in 4330 ms (323.3 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 168 tokens = 0 reused + 168 read in 316 ms (532.2 tok/s), net read in 316 ms (532.2 tok/s), 1400 generated in 4227 ms (331.2 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 164 tokens = 0 reused + 164 read in 310 ms (529.7 tok/s), net read in 310 ms (529.7 tok/s), 767 generated in 2289 ms (335.1 tok/s), drafts accepted 719 of 719, 0 checkpoints
+basalt serve: prompt 193 tokens = 0 reused + 193 read in 266 ms (725.6 tok/s), net read in 266 ms (725.6 tok/s), 1268 generated in 4058 ms (312.5 tok/s), drafts accepted 1188 of 1188, 0 checkpoints
+basalt serve: prompt 161 tokens = 0 reused + 161 read in 265 ms (606.6 tok/s), net read in 265 ms (606.7 tok/s), 850 generated in 2612 ms (325.4 tok/s), drafts accepted 796 of 796, 0 checkpoints
+basalt serve: prompt 174 tokens = 0 reused + 174 read in 263 ms (660.8 tok/s), net read in 263 ms (660.8 tok/s), 816 generated in 2493 ms (327.3 tok/s), drafts accepted 765 of 765, 0 checkpoints
+basalt serve: prompt 315 tokens = 0 reused + 315 read in 421 ms (748.6 tok/s), net read in 421 ms (748.6 tok/s), 322 generated in 992 ms (324.7 tok/s), drafts accepted 301 of 301, 0 checkpoints
+basalt serve: prompt 165 tokens = 0 reused + 165 read in 266 ms (620.2 tok/s), net read in 266 ms (620.2 tok/s), 1462 generated in 4536 ms (322.3 tok/s), drafts accepted 1370 of 1370, 0 checkpoints
+basalt serve: prompt 165 tokens = 0 reused + 165 read in 265 ms (622.2 tok/s), net read in 265 ms (622.3 tok/s), 685 generated in 2159 ms (317.3 tok/s), drafts accepted 642 of 642, 0 checkpoints
+basalt serve: prompt 174 tokens = 0 reused + 174 read in 266 ms (653.1 tok/s), net read in 266 ms (653.1 tok/s), 1930 generated in 5945 ms (324.7 tok/s), drafts accepted 1809 of 1809, 0 checkpoints
+basalt serve: prompt 326 tokens = 0 reused + 326 read in 360 ms (904.3 tok/s), net read in 360 ms (904.3 tok/s), 589 generated in 1930 ms (305.2 tok/s), drafts accepted 552 of 552, 0 checkpoints
+basalt serve: prompt 175 tokens = 0 reused + 175 read in 267 ms (655.9 tok/s), net read in 267 ms (655.9 tok/s), 1631 generated in 5259 ms (310.2 tok/s), drafts accepted 1529 of 1529, 0 checkpoints
+basalt serve: prompt 224 tokens = 0 reused + 224 read in 267 ms (837.6 tok/s), net read in 267 ms (837.7 tok/s), 298 generated in 968 ms (307.9 tok/s), drafts accepted 279 of 279, 0 checkpoints
+basalt serve: prompt 271 tokens = 0 reused + 271 read in 357 ms (758.9 tok/s), net read in 357 ms (758.9 tok/s), 1400 generated in 4457 ms (314.1 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 224 tokens = 0 reused + 224 read in 326 ms (686.4 tok/s), net read in 326 ms (686.4 tok/s), 1400 generated in 4360 ms (321.1 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 207 tokens = 0 reused + 207 read in 268 ms (771.3 tok/s), net read in 268 ms (771.3 tok/s), 608 generated in 1783 ms (340.9 tok/s), drafts accepted 570 of 570, 0 checkpoints
+basalt serve: prompt 162 tokens = 0 reused + 162 read in 307 ms (528.3 tok/s), net read in 307 ms (528.4 tok/s), 717 generated in 2161 ms (331.8 tok/s), drafts accepted 672 of 672, 0 checkpoints
+basalt serve: prompt 169 tokens = 0 reused + 169 read in 318 ms (531.7 tok/s), net read in 318 ms (531.7 tok/s), 2158 generated in 6709 ms (321.7 tok/s), drafts accepted 2023 of 2023, 0 checkpoints
+basalt serve: prompt 235 tokens = 0 reused + 235 read in 325 ms (723.3 tok/s), net read in 325 ms (723.3 tok/s), 1076 generated in 3217 ms (334.4 tok/s), drafts accepted 1008 of 1008, 0 checkpoints
+basalt serve: prompt 216 tokens = 0 reused + 216 read in 316 ms (682.6 tok/s), net read in 316 ms (682.6 tok/s), 1440 generated in 4521 ms (318.5 tok/s), drafts accepted 1350 of 1350, 0 checkpoints
+basalt serve: prompt 225 tokens = 0 reused + 225 read in 270 ms (834.3 tok/s), net read in 270 ms (834.3 tok/s), 1400 generated in 4472 ms (313.0 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 166 tokens = 0 reused + 166 read in 265 ms (625.7 tok/s), net read in 265 ms (625.8 tok/s), 2097 generated in 6765 ms (310.0 tok/s), drafts accepted 1965 of 1965, 0 checkpoints
+basalt serve: prompt 245 tokens = 0 reused + 245 read in 316 ms (775.8 tok/s), net read in 316 ms (775.8 tok/s), 1400 generated in 4245 ms (329.8 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 210 tokens = 0 reused + 210 read in 321 ms (654.2 tok/s), net read in 321 ms (654.2 tok/s), 1400 generated in 4398 ms (318.3 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 169 tokens = 0 reused + 169 read in 316 ms (534.8 tok/s), net read in 316 ms (534.8 tok/s), 990 generated in 3691 ms (268.3 tok/s), drafts accepted 928 of 928, 0 checkpoints
+basalt serve: prompt 266 tokens = 0 reused + 266 read in 408 ms (652.5 tok/s), net read in 408 ms (652.5 tok/s), 1400 generated in 4421 ms (316.7 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 392 tokens = 0 reused + 392 read in 407 ms (962.7 tok/s), net read in 407 ms (963.3 tok/s), 771 generated in 2580 ms (298.9 tok/s), drafts accepted 722 of 722, 0 checkpoints
+basalt serve: prompt 268 tokens = 0 reused + 268 read in 414 ms (647.1 tok/s), net read in 414 ms (647.1 tok/s), 1400 generated in 4226 ms (331.3 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 180 tokens = 0 reused + 180 read in 264 ms (681.3 tok/s), net read in 264 ms (681.4 tok/s), 1232 generated in 4504 ms (273.6 tok/s), drafts accepted 1155 of 1155, 0 checkpoints
+basalt serve: prompt 229 tokens = 0 reused + 229 read in 321 ms (713.3 tok/s), net read in 321 ms (713.4 tok/s), 1400 generated in 4726 ms (296.2 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 169 tokens = 0 reused + 169 read in 318 ms (531.9 tok/s), net read in 318 ms (531.9 tok/s), 933 generated in 3479 ms (268.2 tok/s), drafts accepted 874 of 874, 0 checkpoints
+basalt serve: prompt 279 tokens = 0 reused + 279 read in 425 ms (657.2 tok/s), net read in 425 ms (657.2 tok/s), 2063 generated in 7293 ms (282.9 tok/s), drafts accepted 1934 of 1934, 0 checkpoints
+basalt serve: prompt 172 tokens = 0 reused + 172 read in 314 ms (547.3 tok/s), net read in 314 ms (547.4 tok/s), 854 generated in 4340 ms (196.8 tok/s), drafts accepted 800 of 800, 0 checkpoints
+basalt serve: prompt 238 tokens = 0 reused + 238 read in 327 ms (726.9 tok/s), net read in 327 ms (726.9 tok/s), 1400 generated in 5845 ms (239.5 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 193 tokens = 0 reused + 193 read in 319 ms (604.2 tok/s), net read in 319 ms (604.2 tok/s), 1400 generated in 6091 ms (229.9 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 213 tokens = 0 reused + 213 read in 323 ms (658.6 tok/s), net read in 323 ms (658.6 tok/s), 481 generated in 2184 ms (220.2 tok/s), drafts accepted 450 of 450, 0 checkpoints
+basalt serve: prompt 266 tokens = 0 reused + 266 read in 415 ms (641.4 tok/s), net read in 415 ms (641.4 tok/s), 1400 generated in 4917 ms (284.7 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 172 tokens = 0 reused + 172 read in 317 ms (543.0 tok/s), net read in 317 ms (543.0 tok/s), 1400 generated in 4740 ms (295.3 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 234 tokens = 0 reused + 234 read in 328 ms (713.9 tok/s), net read in 328 ms (713.9 tok/s), 1400 generated in 5651 ms (247.8 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 159 tokens = 0 reused + 159 read in 317 ms (501.1 tok/s), net read in 317 ms (501.2 tok/s), 752 generated in 3164 ms (237.7 tok/s), drafts accepted 705 of 705, 0 checkpoints
+basalt serve: prompt 296 tokens = 0 reused + 296 read in 420 ms (704.2 tok/s), net read in 420 ms (704.2 tok/s), 1400 generated in 5055 ms (277.0 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 285 tokens = 0 reused + 285 read in 417 ms (682.6 tok/s), net read in 417 ms (682.7 tok/s), 492 generated in 1679 ms (293.0 tok/s), drafts accepted 461 of 461, 0 checkpoints
+basalt serve: prompt 225 tokens = 0 reused + 225 read in 269 ms (836.6 tok/s), net read in 269 ms (836.7 tok/s), 436 generated in 1666 ms (261.7 tok/s), drafts accepted 408 of 408, 0 checkpoints
+basalt serve: prompt 240 tokens = 0 reused + 240 read in 329 ms (730.6 tok/s), net read in 328 ms (730.6 tok/s), 2501 generated in 9931 ms (251.8 tok/s), drafts accepted 2344 of 2344, 0 checkpoints
+basalt serve: prompt 259 tokens = 0 reused + 259 read in 414 ms (626.0 tok/s), net read in 414 ms (626.0 tok/s), 1400 generated in 4958 ms (282.4 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 183 tokens = 0 reused + 183 read in 322 ms (568.5 tok/s), net read in 322 ms (568.5 tok/s), 451 generated in 1688 ms (267.1 tok/s), drafts accepted 422 of 422, 0 checkpoints
+basalt serve: prompt 285 tokens = 0 reused + 285 read in 353 ms (806.4 tok/s), net read in 353 ms (806.4 tok/s), 1400 generated in 5247 ms (266.8 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 173 tokens = 0 reused + 173 read in 319 ms (542.7 tok/s), net read in 319 ms (542.7 tok/s), 1637 generated in 6305 ms (259.6 tok/s), drafts accepted 1534 of 1534, 0 checkpoints
+basalt serve: prompt 220 tokens = 0 reused + 220 read in 327 ms (673.4 tok/s), net read in 327 ms (673.4 tok/s), 832 generated in 3322 ms (250.4 tok/s), drafts accepted 780 of 780, 0 checkpoints
+basalt serve: prompt 166 tokens = 0 reused + 166 read in 317 ms (523.1 tok/s), net read in 317 ms (523.1 tok/s), 1945 generated in 7297 ms (266.6 tok/s), drafts accepted 1823 of 1823, 0 checkpoints
+basalt serve: prompt 270 tokens = 0 reused + 270 read in 417 ms (647.6 tok/s), net read in 417 ms (647.6 tok/s), 1400 generated in 8594 ms (162.9 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 239 tokens = 0 reused + 239 read in 306 ms (782.0 tok/s), net read in 306 ms (782.0 tok/s), 637 generated in 4740 ms (134.4 tok/s), drafts accepted 597 of 597, 0 checkpoints
+basalt serve: prompt 251 tokens = 0 reused + 251 read in 321 ms (781.2 tok/s), net read in 321 ms (781.2 tok/s), 1400 generated in 5451 ms (256.8 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 165 tokens = 0 reused + 165 read in 302 ms (546.9 tok/s), net read in 302 ms (546.9 tok/s), 1909 generated in 7703 ms (247.8 tok/s), drafts accepted 1789 of 1789, 0 checkpoints
+basalt serve: prompt 206 tokens = 0 reused + 206 read in 323 ms (637.3 tok/s), net read in 323 ms (637.4 tok/s), 1294 generated in 4937 ms (262.1 tok/s), drafts accepted 1213 of 1213, 0 checkpoints
+basalt serve: prompt 162 tokens = 0 reused + 162 read in 312 ms (519.2 tok/s), net read in 312 ms (519.2 tok/s), 2063 generated in 7424 ms (277.9 tok/s), drafts accepted 1934 of 1934, 0 checkpoints
+basalt serve: prompt 233 tokens = 0 reused + 233 read in 326 ms (714.8 tok/s), net read in 326 ms (714.9 tok/s), 1219 generated in 4550 ms (267.9 tok/s), drafts accepted 1142 of 1142, 0 checkpoints
+basalt serve: prompt 252 tokens = 0 reused + 252 read in 325 ms (775.3 tok/s), net read in 325 ms (775.3 tok/s), 762 generated in 2766 ms (275.5 tok/s), drafts accepted 714 of 714, 0 checkpoints
+basalt serve: prompt 384 tokens = 0 reused + 384 read in 441 ms (871.7 tok/s), net read in 440 ms (872.3 tok/s), 660 generated in 2140 ms (308.4 tok/s), drafts accepted 618 of 618, 0 checkpoints
+basalt serve: prompt 402 tokens = 0 reused + 402 read in 413 ms (973.2 tok/s), net read in 413 ms (973.2 tok/s), 269 generated in 847 ms (317.5 tok/s), drafts accepted 252 of 252, 0 checkpoints
+basalt serve: prompt 442 tokens = 0 reused + 442 read in 413 ms (1071.4 tok/s), net read in 413 ms (1071.4 tok/s), 783 generated in 2964 ms (264.1 tok/s), drafts accepted 734 of 734, 0 checkpoints
+basalt serve: prompt 170 tokens = 0 reused + 170 read in 318 ms (534.7 tok/s), net read in 318 ms (534.7 tok/s), 2021 generated in 8367 ms (241.6 tok/s), drafts accepted 1894 of 1894, 0 checkpoints
+basalt serve: prompt 237 tokens = 0 reused + 237 read in 326 ms (726.0 tok/s), net read in 326 ms (726.0 tok/s), 1400 generated in 5798 ms (241.5 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 243 tokens = 0 reused + 243 read in 329 ms (738.9 tok/s), net read in 329 ms (739.0 tok/s), 1400 generated in 5631 ms (248.6 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 257 tokens = 0 reused + 257 read in 329 ms (781.9 tok/s), net read in 329 ms (781.9 tok/s), 248 generated in 819 ms (302.9 tok/s), drafts accepted 232 of 232, 0 checkpoints
+basalt serve: prompt 245 tokens = 0 reused + 245 read in 270 ms (905.8 tok/s), net read in 270 ms (905.8 tok/s), 1400 generated in 5373 ms (260.6 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 374 tokens = 0 reused + 374 read in 440 ms (849.1 tok/s), net read in 440 ms (849.2 tok/s), 921 generated in 3029 ms (304.1 tok/s), drafts accepted 863 of 863, 0 checkpoints
+basalt serve: prompt 165 tokens = 0 reused + 165 read in 264 ms (626.2 tok/s), net read in 264 ms (626.2 tok/s), 2659 generated in 10530 ms (252.5 tok/s), drafts accepted 2492 of 2492, 0 checkpoints
+basalt serve: prompt 239 tokens = 0 reused + 239 read in 325 ms (734.6 tok/s), net read in 325 ms (734.6 tok/s), 160 generated in 657 ms (243.5 tok/s), drafts accepted 150 of 150, 0 checkpoints
+basalt serve: prompt 412 tokens = 0 reused + 412 read in 491 ms (839.9 tok/s), net read in 491 ms (839.9 tok/s), 1170 generated in 4455 ms (262.7 tok/s), drafts accepted 1096 of 1096, 0 checkpoints
+basalt serve: prompt 274 tokens = 0 reused + 274 read in 415 ms (659.8 tok/s), net read in 415 ms (659.9 tok/s), 1400 generated in 5317 ms (263.3 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 293 tokens = 0 reused + 293 read in 416 ms (704.2 tok/s), net read in 416 ms (704.2 tok/s), 1400 generated in 5480 ms (255.5 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 166 tokens = 0 reused + 166 read in 320 ms (518.8 tok/s), net read in 320 ms (518.8 tok/s), 766 generated in 3319 ms (230.8 tok/s), drafts accepted 718 of 718, 0 checkpoints
+basalt serve: prompt 164 tokens = 0 reused + 164 read in 319 ms (514.8 tok/s), net read in 319 ms (514.8 tok/s), 672 generated in 2663 ms (252.4 tok/s), drafts accepted 630 of 630, 0 checkpoints
+basalt serve: prompt 220 tokens = 0 reused + 220 read in 323 ms (680.6 tok/s), net read in 323 ms (680.6 tok/s), 946 generated in 4089 ms (231.4 tok/s), drafts accepted 886 of 886, 0 checkpoints
+basalt serve: prompt 221 tokens = 0 reused + 221 read in 327 ms (675.3 tok/s), net read in 327 ms (675.3 tok/s), 1400 generated in 5604 ms (249.8 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 167 tokens = 0 reused + 167 read in 328 ms (509.7 tok/s), net read in 328 ms (509.7 tok/s), 805 generated in 3940 ms (204.3 tok/s), drafts accepted 754 of 754, 0 checkpoints
+basalt serve: prompt 271 tokens = 0 reused + 271 read in 411 ms (660.0 tok/s), net read in 411 ms (660.0 tok/s), 1400 generated in 8362 ms (167.4 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 229 tokens = 0 reused + 229 read in 323 ms (709.6 tok/s), net read in 323 ms (709.7 tok/s), 1400 generated in 6877 ms (203.6 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 211 tokens = 0 reused + 211 read in 319 ms (660.9 tok/s), net read in 319 ms (660.9 tok/s), 1400 generated in 6952 ms (201.4 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 165 tokens = 0 reused + 165 read in 318 ms (518.9 tok/s), net read in 318 ms (518.9 tok/s), 1220 generated in 4708 ms (259.2 tok/s), drafts accepted 1143 of 1143, 0 checkpoints
+basalt serve: prompt 226 tokens = 0 reused + 226 read in 316 ms (714.5 tok/s), net read in 316 ms (714.5 tok/s), 1381 generated in 4328 ms (319.1 tok/s), drafts accepted 1294 of 1294, 0 checkpoints
+basalt serve: prompt 166 tokens = 0 reused + 166 read in 312 ms (532.5 tok/s), net read in 312 ms (532.5 tok/s), 1186 generated in 4295 ms (276.1 tok/s), drafts accepted 1111 of 1111, 0 checkpoints
+basalt serve: prompt 212 tokens = 0 reused + 212 read in 318 ms (666.9 tok/s), net read in 318 ms (666.9 tok/s), 2390 generated in 7314 ms (326.8 tok/s), drafts accepted 2240 of 2240, 0 checkpoints
+basalt serve: prompt 224 tokens = 0 reused + 224 read in 322 ms (696.6 tok/s), net read in 322 ms (696.6 tok/s), 790 generated in 2867 ms (275.6 tok/s), drafts accepted 740 of 740, 0 checkpoints
+basalt serve: prompt 226 tokens = 0 reused + 226 read in 321 ms (703.5 tok/s), net read in 321 ms (703.5 tok/s), 1400 generated in 5058 ms (276.8 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 232 tokens = 0 reused + 232 read in 322 ms (721.1 tok/s), net read in 322 ms (721.1 tok/s), 1400 generated in 4113 ms (340.4 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 246 tokens = 0 reused + 246 read in 321 ms (765.9 tok/s), net read in 321 ms (765.9 tok/s), 1400 generated in 4299 ms (325.7 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 388 tokens = 0 reused + 388 read in 479 ms (809.5 tok/s), net read in 479 ms (809.9 tok/s), 147 generated in 560 ms (262.3 tok/s), drafts accepted 137 of 137, 0 checkpoints
+basalt serve: prompt 239 tokens = 0 reused + 239 read in 323 ms (740.3 tok/s), net read in 323 ms (740.4 tok/s), 1400 generated in 4800 ms (291.7 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 176 tokens = 0 reused + 176 read in 314 ms (560.1 tok/s), net read in 314 ms (560.1 tok/s), 1400 generated in 4042 ms (346.4 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 260 tokens = 0 reused + 260 read in 345 ms (753.8 tok/s), net read in 345 ms (753.8 tok/s), 1475 generated in 5231 ms (282.0 tok/s), drafts accepted 1382 of 1382, 0 checkpoints
+basalt serve: prompt 164 tokens = 0 reused + 164 read in 312 ms (525.3 tok/s), net read in 312 ms (525.3 tok/s), 790 generated in 2447 ms (322.8 tok/s), drafts accepted 740 of 740, 0 checkpoints
+basalt serve: prompt 247 tokens = 0 reused + 247 read in 324 ms (763.5 tok/s), net read in 324 ms (763.5 tok/s), 2137 generated in 6672 ms (320.3 tok/s), drafts accepted 2003 of 2003, 0 checkpoints
+basalt serve: prompt 169 tokens = 0 reused + 169 read in 313 ms (539.6 tok/s), net read in 313 ms (539.7 tok/s), 1400 generated in 5077 ms (275.8 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 254 tokens = 0 reused + 254 read in 325 ms (782.4 tok/s), net read in 325 ms (782.5 tok/s), 823 generated in 2414 ms (340.9 tok/s), drafts accepted 771 of 771, 0 checkpoints
+basalt serve: prompt 363 tokens = 0 reused + 363 read in 363 ms (1000.7 tok/s), net read in 363 ms (1000.7 tok/s), 155 generated in 450 ms (344.5 tok/s), drafts accepted 145 of 145, 0 checkpoints
+basalt serve: prompt 336 tokens = 0 reused + 336 read in 357 ms (941.7 tok/s), net read in 357 ms (941.7 tok/s), 786 generated in 2783 ms (282.4 tok/s), drafts accepted 736 of 736, 0 checkpoints
+basalt serve: prompt 235 tokens = 0 reused + 235 read in 321 ms (731.2 tok/s), net read in 321 ms (731.2 tok/s), 411 generated in 1187 ms (346.2 tok/s), drafts accepted 385 of 385, 0 checkpoints
+basalt serve: prompt 194 tokens = 0 reused + 194 read in 265 ms (731.6 tok/s), net read in 265 ms (731.6 tok/s), 509 generated in 1648 ms (308.9 tok/s), drafts accepted 477 of 477, 0 checkpoints
+basalt serve: prompt 221 tokens = 0 reused + 221 read in 325 ms (679.2 tok/s), net read in 325 ms (679.2 tok/s), 1400 generated in 4738 ms (295.5 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 162 tokens = 0 reused + 162 read in 310 ms (521.9 tok/s), net read in 310 ms (521.9 tok/s), 1400 generated in 4039 ms (346.6 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 219 tokens = 0 reused + 219 read in 266 ms (822.4 tok/s), net read in 266 ms (822.5 tok/s), 858 generated in 2956 ms (290.2 tok/s), drafts accepted 804 of 804, 0 checkpoints
+basalt serve: prompt 243 tokens = 0 reused + 243 read in 324 ms (750.2 tok/s), net read in 324 ms (750.2 tok/s), 1400 generated in 4916 ms (284.8 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 215 tokens = 0 reused + 215 read in 323 ms (664.6 tok/s), net read in 323 ms (664.6 tok/s), 588 generated in 2197 ms (267.7 tok/s), drafts accepted 551 of 551, 0 checkpoints
+basalt serve: prompt 204 tokens = 0 reused + 204 read in 320 ms (637.3 tok/s), net read in 320 ms (637.3 tok/s), 852 generated in 3192 ms (266.9 tok/s), drafts accepted 798 of 798, 0 checkpoints
+basalt serve: prompt 370 tokens = 0 reused + 370 read in 435 ms (850.7 tok/s), net read in 435 ms (850.8 tok/s), 478 generated in 1471 ms (325.1 tok/s), drafts accepted 448 of 448, 0 checkpoints
+basalt serve: prompt 165 tokens = 0 reused + 165 read in 265 ms (622.2 tok/s), net read in 265 ms (622.3 tok/s), 1913 generated in 6539 ms (292.5 tok/s), drafts accepted 1793 of 1793, 0 checkpoints
+basalt serve: prompt 162 tokens = 0 reused + 162 read in 311 ms (520.4 tok/s), net read in 311 ms (520.4 tok/s), 974 generated in 3472 ms (280.5 tok/s), drafts accepted 913 of 913, 0 checkpoints
+basalt serve: prompt 166 tokens = 0 reused + 166 read in 310 ms (535.5 tok/s), net read in 310 ms (535.5 tok/s), 1400 generated in 5195 ms (269.5 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 222 tokens = 0 reused + 222 read in 325 ms (682.2 tok/s), net read in 325 ms (682.2 tok/s), 248 generated in 752 ms (329.9 tok/s), drafts accepted 232 of 232, 0 checkpoints
+basalt serve: prompt 294 tokens = 0 reused + 294 read in 350 ms (839.6 tok/s), net read in 350 ms (839.6 tok/s), 346 generated in 1024 ms (337.8 tok/s), drafts accepted 324 of 324, 0 checkpoints
+basalt serve: prompt 260 tokens = 0 reused + 260 read in 345 ms (754.6 tok/s), net read in 345 ms (754.7 tok/s), 1119 generated in 3492 ms (320.5 tok/s), drafts accepted 1049 of 1049, 0 checkpoints
+basalt serve: prompt 404 tokens = 0 reused + 404 read in 478 ms (844.9 tok/s), net read in 478 ms (844.9 tok/s), 233 generated in 694 ms (335.5 tok/s), drafts accepted 218 of 218, 0 checkpoints
+basalt serve: prompt 394 tokens = 0 reused + 394 read in 401 ms (983.0 tok/s), net read in 401 ms (983.6 tok/s), 590 generated in 1669 ms (353.5 tok/s), drafts accepted 553 of 553, 0 checkpoints
+basalt serve: prompt 474 tokens = 0 reused + 474 read in 416 ms (1139.9 tok/s), net read in 416 ms (1139.9 tok/s), 426 generated in 1224 ms (347.9 tok/s), drafts accepted 399 of 399, 0 checkpoints
+basalt serve: prompt 442 tokens = 0 reused + 442 read in 411 ms (1075.9 tok/s), net read in 411 ms (1076.0 tok/s), 373 generated in 1096 ms (340.2 tok/s), drafts accepted 349 of 349, 0 checkpoints
+basalt serve: prompt 499 tokens = 0 reused + 499 read in 419 ms (1191.9 tok/s), net read in 419 ms (1191.9 tok/s), 1001 generated in 3240 ms (308.9 tok/s), drafts accepted 938 of 938, 0 checkpoints
+basalt serve: prompt 363 tokens = 0 reused + 363 read in 434 ms (836.5 tok/s), net read in 434 ms (836.5 tok/s), 385 generated in 1243 ms (309.8 tok/s), drafts accepted 360 of 360, 0 checkpoints
+basalt serve: prompt 346 tokens = 0 reused + 346 read in 428 ms (808.4 tok/s), net read in 428 ms (808.4 tok/s), 393 generated in 1142 ms (344.1 tok/s), drafts accepted 368 of 368, 0 checkpoints
+basalt serve: prompt 437 tokens = 0 reused + 437 read in 406 ms (1077.2 tok/s), net read in 406 ms (1077.3 tok/s), 1800 generated in 5679 ms (316.9 tok/s), drafts accepted 1687 of 1687, 0 checkpoints
+basalt serve: prompt 532 tokens = 0 reused + 532 read in 508 ms (1047.5 tok/s), net read in 508 ms (1047.5 tok/s), 676 generated in 1966 ms (343.9 tok/s), drafts accepted 633 of 633, 0 checkpoints
+basalt serve: prompt 289 tokens = 0 reused + 289 read in 348 ms (831.5 tok/s), net read in 348 ms (831.5 tok/s), 110 generated in 321 ms (342.2 tok/s), drafts accepted 103 of 103, 0 checkpoints
+basalt serve: prompt 412 tokens = 0 reused + 412 read in 405 ms (1018.0 tok/s), net read in 405 ms (1018.1 tok/s), 813 generated in 2435 ms (333.9 tok/s), drafts accepted 762 of 762, 0 checkpoints
+basalt serve: prompt 332 tokens = 0 reused + 332 read in 425 ms (781.2 tok/s), net read in 425 ms (781.2 tok/s), 476 generated in 1374 ms (346.5 tok/s), drafts accepted 446 of 446, 0 checkpoints
+basalt serve: prompt 303 tokens = 0 reused + 303 read in 350 ms (866.5 tok/s), net read in 350 ms (866.6 tok/s), 1351 generated in 4046 ms (333.9 tok/s), drafts accepted 1266 of 1266, 0 checkpoints
+basalt serve: prompt 410 tokens = 0 reused + 410 read in 467 ms (878.0 tok/s), net read in 467 ms (878.0 tok/s), 376 generated in 1083 ms (347.3 tok/s), drafts accepted 352 of 352, 0 checkpoints
+basalt serve: prompt 513 tokens = 0 reused + 513 read in 421 ms (1219.8 tok/s), net read in 421 ms (1219.8 tok/s), 253 generated in 727 ms (347.9 tok/s), drafts accepted 237 of 237, 0 checkpoints
+basalt serve: prompt 449 tokens = 0 reused + 449 read in 409 ms (1097.1 tok/s), net read in 409 ms (1097.1 tok/s), 1000 generated in 3256 ms (307.2 tok/s), drafts accepted 937 of 937, 0 checkpoints
+basalt serve: prompt 356 tokens = 0 reused + 356 read in 432 ms (824.0 tok/s), net read in 432 ms (824.0 tok/s), 335 generated in 980 ms (341.7 tok/s), drafts accepted 314 of 314, 0 checkpoints
+basalt serve: prompt 407 tokens = 0 reused + 407 read in 403 ms (1010.2 tok/s), net read in 403 ms (1010.2 tok/s), 299 generated in 858 ms (348.6 tok/s), drafts accepted 280 of 280, 0 checkpoints
+basalt serve: prompt 382 tokens = 0 reused + 382 read in 438 ms (873.0 tok/s), net read in 437 ms (873.4 tok/s), 353 generated in 1034 ms (341.4 tok/s), drafts accepted 330 of 330, 0 checkpoints
+basalt serve: prompt 482 tokens = 0 reused + 482 read in 410 ms (1175.4 tok/s), net read in 410 ms (1175.5 tok/s), 249 generated in 724 ms (343.7 tok/s), drafts accepted 233 of 233, 0 checkpoints
+basalt serve: prompt 399 tokens = 0 reused + 399 read in 403 ms (990.7 tok/s), net read in 403 ms (990.7 tok/s), 1433 generated in 4352 ms (329.3 tok/s), drafts accepted 1343 of 1343, 0 checkpoints
+basalt serve: prompt 324 tokens = 0 reused + 324 read in 426 ms (760.6 tok/s), net read in 426 ms (760.6 tok/s), 1665 generated in 4817 ms (345.7 tok/s), drafts accepted 1560 of 1560, 0 checkpoints
+basalt serve: prompt 475 tokens = 0 reused + 475 read in 497 ms (955.8 tok/s), net read in 497 ms (955.9 tok/s), 688 generated in 1963 ms (350.5 tok/s), drafts accepted 645 of 645, 0 checkpoints
+basalt serve: prompt 476 tokens = 0 reused + 476 read in 416 ms (1143.6 tok/s), net read in 416 ms (1143.7 tok/s), 1749 generated in 5735 ms (305.0 tok/s), drafts accepted 1639 of 1639, 0 checkpoints
+basalt serve: prompt 405 tokens = 0 reused + 405 read in 479 ms (844.7 tok/s), net read in 479 ms (844.7 tok/s), 929 generated in 3507 ms (264.9 tok/s), drafts accepted 870 of 870, 0 checkpoints
+basalt serve: prompt 412 tokens = 0 reused + 412 read in 482 ms (855.5 tok/s), net read in 482 ms (855.6 tok/s), 546 generated in 1612 ms (338.6 tok/s), drafts accepted 511 of 511, 0 checkpoints
+basalt serve: prompt 360 tokens = 0 reused + 360 read in 362 ms (995.4 tok/s), net read in 362 ms (995.4 tok/s), 221 generated in 632 ms (349.7 tok/s), drafts accepted 207 of 207, 0 checkpoints
+basalt serve: prompt 453 tokens = 0 reused + 453 read in 412 ms (1100.3 tok/s), net read in 412 ms (1100.3 tok/s), 428 generated in 1232 ms (347.3 tok/s), drafts accepted 401 of 401, 0 checkpoints
+basalt serve: prompt 392 tokens = 0 reused + 392 read in 404 ms (969.9 tok/s), net read in 404 ms (970.5 tok/s), 807 generated in 2711 ms (297.7 tok/s), drafts accepted 756 of 756, 0 checkpoints
+basalt serve: prompt 371 tokens = 0 reused + 371 read in 435 ms (853.7 tok/s), net read in 435 ms (853.7 tok/s), 1800 generated in 5338 ms (337.2 tok/s), drafts accepted 1687 of 1687, 0 checkpoints
+basalt serve: prompt 356 tokens = 0 reused + 356 read in 432 ms (823.1 tok/s), net read in 432 ms (823.1 tok/s), 386 generated in 1159 ms (333.0 tok/s), drafts accepted 361 of 361, 0 checkpoints
+basalt serve: prompt 327 tokens = 0 reused + 327 read in 426 ms (768.2 tok/s), net read in 426 ms (768.3 tok/s), 915 generated in 2685 ms (340.8 tok/s), drafts accepted 857 of 857, 0 checkpoints
+basalt serve: prompt 517 tokens = 0 reused + 517 read in 504 ms (1026.0 tok/s), net read in 504 ms (1026.1 tok/s), 724 generated in 2128 ms (340.3 tok/s), drafts accepted 678 of 678, 0 checkpoints
+basalt serve: prompt 401 tokens = 0 reused + 401 read in 403 ms (995.3 tok/s), net read in 403 ms (995.4 tok/s), 1013 generated in 3075 ms (329.4 tok/s), drafts accepted 949 of 949, 0 checkpoints
+basalt serve: prompt 459 tokens = 0 reused + 459 read in 490 ms (936.1 tok/s), net read in 490 ms (936.1 tok/s), 1626 generated in 4711 ms (345.2 tok/s), drafts accepted 1524 of 1524, 0 checkpoints
+basalt serve: prompt 289 tokens = 0 reused + 289 read in 347 ms (833.8 tok/s), net read in 347 ms (833.8 tok/s), 894 generated in 2691 ms (332.2 tok/s), drafts accepted 838 of 838, 0 checkpoints
+basalt serve: prompt 359 tokens = 0 reused + 359 read in 430 ms (834.5 tok/s), net read in 430 ms (834.5 tok/s), 540 generated in 1545 ms (349.5 tok/s), drafts accepted 506 of 506, 0 checkpoints
+basalt serve: prompt 495 tokens = 0 reused + 495 read in 416 ms (1189.9 tok/s), net read in 416 ms (1190.0 tok/s), 571 generated in 1640 ms (348.1 tok/s), drafts accepted 535 of 535, 0 checkpoints
+basalt serve: prompt 346 tokens = 0 reused + 346 read in 359 ms (963.9 tok/s), net read in 359 ms (963.9 tok/s), 528 generated in 1500 ms (352.1 tok/s), drafts accepted 495 of 495, 0 checkpoints
+basalt serve: prompt 464 tokens = 0 reused + 464 read in 412 ms (1125.4 tok/s), net read in 412 ms (1125.5 tok/s), 172 generated in 511 ms (336.9 tok/s), drafts accepted 161 of 161, 0 checkpoints
+basalt serve: prompt 359 tokens = 0 reused + 359 read in 362 ms (992.9 tok/s), net read in 362 ms (993.0 tok/s), 597 generated in 1915 ms (311.7 tok/s), drafts accepted 559 of 559, 0 checkpoints
+basalt serve: prompt 359 tokens = 0 reused + 359 read in 431 ms (833.3 tok/s), net read in 431 ms (833.3 tok/s), 350 generated in 1012 ms (346.0 tok/s), drafts accepted 328 of 328, 0 checkpoints
+basalt serve: prompt 475 tokens = 0 reused + 475 read in 411 ms (1155.2 tok/s), net read in 411 ms (1155.2 tok/s), 1697 generated in 4930 ms (344.2 tok/s), drafts accepted 1590 of 1590, 0 checkpoints
+basalt serve: prompt 326 tokens = 0 reused + 326 read in 426 ms (765.5 tok/s), net read in 426 ms (765.6 tok/s), 436 generated in 1271 ms (343.0 tok/s), drafts accepted 408 of 408, 0 checkpoints
+basalt serve: prompt 371 tokens = 0 reused + 371 read in 366 ms (1014.6 tok/s), net read in 366 ms (1014.6 tok/s), 753 generated in 2733 ms (275.5 tok/s), drafts accepted 705 of 705, 0 checkpoints
+basalt serve: prompt 509 tokens = 0 reused + 509 read in 505 ms (1008.6 tok/s), net read in 505 ms (1008.6 tok/s), 740 generated in 2230 ms (331.8 tok/s), drafts accepted 693 of 693, 0 checkpoints
+basalt serve: prompt 369 tokens = 0 reused + 369 read in 364 ms (1014.8 tok/s), net read in 364 ms (1014.8 tok/s), 1562 generated in 4728 ms (330.4 tok/s), drafts accepted 1464 of 1464, 0 checkpoints
+basalt serve: prompt 284 tokens = 0 reused + 284 read in 414 ms (685.9 tok/s), net read in 414 ms (685.9 tok/s), 1552 generated in 4622 ms (335.8 tok/s), drafts accepted 1455 of 1455, 0 checkpoints
+basalt serve: prompt 441 tokens = 0 reused + 441 read in 410 ms (1074.3 tok/s), net read in 410 ms (1074.4 tok/s), 669 generated in 2421 ms (276.3 tok/s), drafts accepted 627 of 627, 0 checkpoints
+basalt serve: prompt 439 tokens = 0 reused + 439 read in 497 ms (883.6 tok/s), net read in 497 ms (883.6 tok/s), 316 generated in 960 ms (329.2 tok/s), drafts accepted 296 of 296, 0 checkpoints
+basalt serve: prompt 358 tokens = 0 reused + 358 read in 364 ms (982.6 tok/s), net read in 364 ms (982.7 tok/s), 820 generated in 2476 ms (331.2 tok/s), drafts accepted 768 of 768, 0 checkpoints
+basalt serve: prompt 567 tokens = 0 reused + 567 read in 415 ms (1364.8 tok/s), net read in 415 ms (1364.8 tok/s), 283 generated in 958 ms (295.5 tok/s), drafts accepted 265 of 265, 0 checkpoints
+basalt serve: prompt 516 tokens = 0 reused + 516 read in 474 ms (1089.0 tok/s), net read in 474 ms (1089.0 tok/s), 679 generated in 1921 ms (353.5 tok/s), drafts accepted 636 of 636, 0 checkpoints
+basalt serve: prompt 424 tokens = 0 reused + 424 read in 373 ms (1137.0 tok/s), net read in 373 ms (1137.0 tok/s), 235 generated in 662 ms (354.8 tok/s), drafts accepted 220 of 220, 0 checkpoints
+basalt serve: prompt 307 tokens = 0 reused + 307 read in 324 ms (947.0 tok/s), net read in 324 ms (947.0 tok/s), 544 generated in 1521 ms (357.7 tok/s), drafts accepted 510 of 510, 0 checkpoints
+basalt serve: prompt 460 tokens = 0 reused + 460 read in 396 ms (1162.1 tok/s), net read in 396 ms (1162.2 tok/s), 772 generated in 2208 ms (349.7 tok/s), drafts accepted 723 of 723, 0 checkpoints
+basalt serve: prompt 442 tokens = 0 reused + 442 read in 445 ms (992.6 tok/s), net read in 445 ms (992.7 tok/s), 558 generated in 1650 ms (338.2 tok/s), drafts accepted 523 of 523, 0 checkpoints
+basalt serve: prompt 256 tokens = 0 reused + 256 read in 272 ms (941.7 tok/s), net read in 272 ms (941.8 tok/s), 253 generated in 716 ms (353.3 tok/s), drafts accepted 237 of 237, 0 checkpoints
+basalt serve: prompt 435 tokens = 0 reused + 435 read in 467 ms (930.6 tok/s), net read in 467 ms (930.6 tok/s), 583 generated in 1679 ms (347.1 tok/s), drafts accepted 546 of 546, 0 checkpoints
+basalt serve: prompt 517 tokens = 0 reused + 517 read in 484 ms (1068.1 tok/s), net read in 484 ms (1068.1 tok/s), 411 generated in 1176 ms (349.4 tok/s), drafts accepted 385 of 385, 0 checkpoints
+basalt serve: prompt 389 tokens = 0 reused + 389 read in 381 ms (1021.2 tok/s), net read in 381 ms (1021.7 tok/s), 500 generated in 1441 ms (346.9 tok/s), drafts accepted 468 of 468, 0 checkpoints
+basalt serve: prompt 437 tokens = 0 reused + 437 read in 394 ms (1110.1 tok/s), net read in 394 ms (1110.2 tok/s), 1583 generated in 5004 ms (316.4 tok/s), drafts accepted 1484 of 1484, 0 checkpoints
+basalt serve: prompt 288 tokens = 0 reused + 288 read in 430 ms (669.9 tok/s), net read in 430 ms (669.9 tok/s), 469 generated in 1429 ms (328.2 tok/s), drafts accepted 439 of 439, 0 checkpoints
+basalt serve: prompt 292 tokens = 0 reused + 292 read in 358 ms (815.2 tok/s), net read in 358 ms (815.2 tok/s), 697 generated in 2109 ms (330.5 tok/s), drafts accepted 653 of 653, 0 checkpoints
+basalt serve: prompt 438 tokens = 0 reused + 438 read in 412 ms (1063.3 tok/s), net read in 412 ms (1063.3 tok/s), 625 generated in 2213 ms (282.4 tok/s), drafts accepted 585 of 585, 0 checkpoints
+basalt serve: prompt 345 tokens = 0 reused + 345 read in 403 ms (856.2 tok/s), net read in 403 ms (856.2 tok/s), 676 generated in 1912 ms (353.6 tok/s), drafts accepted 633 of 633, 0 checkpoints
+basalt serve: prompt 542 tokens = 0 reused + 542 read in 465 ms (1165.0 tok/s), net read in 465 ms (1165.1 tok/s), 173 generated in 491 ms (352.2 tok/s), drafts accepted 162 of 162, 0 checkpoints
+basalt serve: prompt 316 tokens = 0 reused + 316 read in 324 ms (976.1 tok/s), net read in 324 ms (976.1 tok/s), 640 generated in 1746 ms (366.6 tok/s), drafts accepted 600 of 600, 0 checkpoints
+basalt serve: prompt 346 tokens = 0 reused + 346 read in 332 ms (1043.4 tok/s), net read in 332 ms (1043.4 tok/s), 1800 generated in 5704 ms (315.6 tok/s), drafts accepted 1687 of 1687, 0 checkpoints
+basalt serve: prompt 443 tokens = 0 reused + 443 read in 458 ms (967.3 tok/s), net read in 458 ms (967.3 tok/s), 264 generated in 765 ms (345.1 tok/s), drafts accepted 247 of 247, 0 checkpoints
+basalt serve: prompt 312 tokens = 0 reused + 312 read in 334 ms (935.4 tok/s), net read in 334 ms (935.4 tok/s), 658 generated in 1849 ms (355.8 tok/s), drafts accepted 616 of 616, 0 checkpoints
+basalt serve: prompt 440 tokens = 0 reused + 440 read in 388 ms (1134.0 tok/s), net read in 388 ms (1134.0 tok/s), 103 generated in 311 ms (331.2 tok/s), drafts accepted 96 of 96, 0 checkpoints
+basalt serve: prompt 384 tokens = 0 reused + 384 read in 342 ms (1122.2 tok/s), net read in 342 ms (1122.8 tok/s), 238 generated in 677 ms (351.5 tok/s), drafts accepted 223 of 223, 0 checkpoints
+basalt serve: prompt 402 tokens = 0 reused + 402 read in 389 ms (1034.6 tok/s), net read in 389 ms (1034.6 tok/s), 144 generated in 409 ms (351.8 tok/s), drafts accepted 135 of 135, 0 checkpoints
+basalt serve: prompt 365 tokens = 0 reused + 365 read in 348 ms (1049.4 tok/s), net read in 348 ms (1049.5 tok/s), 1800 generated in 6025 ms (298.7 tok/s), drafts accepted 1687 of 1687, 0 checkpoints
+basalt serve: prompt 464 tokens = 0 reused + 464 read in 475 ms (976.2 tok/s), net read in 475 ms (976.2 tok/s), 1139 generated in 3269 ms (348.4 tok/s), drafts accepted 1067 of 1067, 0 checkpoints
+basalt serve: prompt 408 tokens = 0 reused + 408 read in 391 ms (1042.7 tok/s), net read in 391 ms (1042.7 tok/s), 317 generated in 904 ms (350.5 tok/s), drafts accepted 297 of 297, 0 checkpoints
+basalt serve: prompt 431 tokens = 0 reused + 431 read in 473 ms (910.8 tok/s), net read in 473 ms (910.8 tok/s), 322 generated in 961 ms (335.1 tok/s), drafts accepted 301 of 301, 0 checkpoints
+basalt serve: prompt 502 tokens = 0 reused + 502 read in 398 ms (1260.7 tok/s), net read in 398 ms (1260.7 tok/s), 892 generated in 2544 ms (350.6 tok/s), drafts accepted 836 of 836, 0 checkpoints
+basalt serve: prompt 434 tokens = 0 reused + 434 read in 390 ms (1112.4 tok/s), net read in 390 ms (1112.5 tok/s), 1800 generated in 6021 ms (298.9 tok/s), drafts accepted 1687 of 1687, 0 checkpoints
+basalt serve: prompt 215 tokens = 0 reused + 215 read in 309 ms (694.8 tok/s), net read in 309 ms (694.8 tok/s), 260 generated in 790 ms (329.3 tok/s), drafts accepted 243 of 243, 0 checkpoints
+basalt serve: prompt 203 tokens = 0 reused + 203 read in 254 ms (800.1 tok/s), net read in 254 ms (800.1 tok/s), 297 generated in 845 ms (351.4 tok/s), drafts accepted 278 of 278, 0 checkpoints
+basalt serve: prompt 244 tokens = 0 reused + 244 read in 304 ms (801.4 tok/s), net read in 304 ms (801.5 tok/s), 361 generated in 1046 ms (345.1 tok/s), drafts accepted 338 of 338, 0 checkpoints
+basalt serve: prompt 207 tokens = 0 reused + 207 read in 255 ms (811.0 tok/s), net read in 255 ms (811.1 tok/s), 322 generated in 933 ms (345.1 tok/s), drafts accepted 301 of 301, 0 checkpoints
+basalt serve: prompt 211 tokens = 0 reused + 211 read in 253 ms (833.1 tok/s), net read in 253 ms (833.1 tok/s), 193 generated in 585 ms (330.1 tok/s), drafts accepted 180 of 180, 0 checkpoints
+basalt serve: prompt 236 tokens = 0 reused + 236 read in 256 ms (921.1 tok/s), net read in 256 ms (921.1 tok/s), 236 generated in 667 ms (353.9 tok/s), drafts accepted 221 of 221, 0 checkpoints
+basalt serve: prompt 194 tokens = 0 reused + 194 read in 252 ms (769.7 tok/s), net read in 252 ms (769.7 tok/s), 247 generated in 765 ms (322.7 tok/s), drafts accepted 231 of 231, 0 checkpoints
+basalt serve: prompt 213 tokens = 0 reused + 213 read in 308 ms (692.6 tok/s), net read in 308 ms (692.6 tok/s), 314 generated in 915 ms (343.1 tok/s), drafts accepted 294 of 294, 0 checkpoints
+basalt serve: prompt 194 tokens = 0 reused + 194 read in 253 ms (766.7 tok/s), net read in 253 ms (766.7 tok/s), 201 generated in 577 ms (348.1 tok/s), drafts accepted 188 of 188, 0 checkpoints
+basalt serve: prompt 221 tokens = 0 reused + 221 read in 258 ms (855.2 tok/s), net read in 258 ms (855.3 tok/s), 254 generated in 725 ms (350.2 tok/s), drafts accepted 238 of 238, 0 checkpoints
+basalt serve: prompt 235 tokens = 0 reused + 235 read in 250 ms (941.1 tok/s), net read in 250 ms (941.1 tok/s), 277 generated in 779 ms (355.7 tok/s), drafts accepted 259 of 259, 0 checkpoints
+basalt serve: prompt 223 tokens = 0 reused + 223 read in 247 ms (902.1 tok/s), net read in 247 ms (902.1 tok/s), 349 generated in 957 ms (364.6 tok/s), drafts accepted 327 of 327, 0 checkpoints
+basalt serve: prompt 209 tokens = 0 reused + 209 read in 247 ms (847.4 tok/s), net read in 247 ms (847.4 tok/s), 286 generated in 939 ms (304.6 tok/s), drafts accepted 268 of 268, 0 checkpoints
+basalt serve: prompt 206 tokens = 0 reused + 206 read in 298 ms (690.6 tok/s), net read in 298 ms (690.6 tok/s), 233 generated in 687 ms (339.0 tok/s), drafts accepted 218 of 218, 0 checkpoints
+basalt serve: prompt 191 tokens = 0 reused + 191 read in 244 ms (783.9 tok/s), net read in 244 ms (783.9 tok/s), 235 generated in 652 ms (360.3 tok/s), drafts accepted 220 of 220, 0 checkpoints
+basalt serve: prompt 220 tokens = 0 reused + 220 read in 248 ms (887.8 tok/s), net read in 248 ms (887.8 tok/s), 328 generated in 905 ms (362.3 tok/s), drafts accepted 307 of 307, 0 checkpoints
+basalt serve: prompt 237 tokens = 0 reused + 237 read in 295 ms (804.1 tok/s), net read in 295 ms (804.1 tok/s), 678 generated in 1912 ms (354.6 tok/s), drafts accepted 635 of 635, 0 checkpoints
+basalt serve: prompt 205 tokens = 0 reused + 205 read in 249 ms (824.9 tok/s), net read in 248 ms (825.0 tok/s), 637 generated in 1748 ms (364.4 tok/s), drafts accepted 597 of 597, 0 checkpoints
+basalt serve: prompt 243 tokens = 0 reused + 243 read in 247 ms (982.6 tok/s), net read in 247 ms (982.6 tok/s), 336 generated in 932 ms (360.6 tok/s), drafts accepted 315 of 315, 0 checkpoints
+basalt serve: prompt 228 tokens = 0 reused + 228 read in 294 ms (774.7 tok/s), net read in 294 ms (774.7 tok/s), 350 generated in 996 ms (351.5 tok/s), drafts accepted 328 of 328, 0 checkpoints
+basalt serve: prompt 192 tokens = 0 reused + 192 read in 245 ms (784.7 tok/s), net read in 245 ms (784.8 tok/s), 185 generated in 514 ms (359.7 tok/s), drafts accepted 173 of 173, 0 checkpoints
+basalt serve: prompt 246 tokens = 0 reused + 246 read in 248 ms (993.1 tok/s), net read in 248 ms (993.1 tok/s), 362 generated in 1004 ms (360.4 tok/s), drafts accepted 339 of 339, 0 checkpoints
+basalt serve: prompt 191 tokens = 0 reused + 191 read in 259 ms (737.6 tok/s), net read in 259 ms (737.6 tok/s), 602 generated in 2056 ms (292.8 tok/s), drafts accepted 564 of 564, 0 checkpoints
+basalt serve: prompt 198 tokens = 0 reused + 198 read in 300 ms (660.4 tok/s), net read in 300 ms (660.4 tok/s), 369 generated in 1102 ms (334.9 tok/s), drafts accepted 345 of 345, 0 checkpoints
+basalt serve: prompt 196 tokens = 0 reused + 196 read in 297 ms (659.8 tok/s), net read in 297 ms (659.8 tok/s), 178 generated in 540 ms (329.7 tok/s), drafts accepted 166 of 166, 0 checkpoints
+basalt serve: prompt 227 tokens = 0 reused + 227 read in 246 ms (922.0 tok/s), net read in 246 ms (922.0 tok/s), 315 generated in 859 ms (366.6 tok/s), drafts accepted 295 of 295, 0 checkpoints
+basalt serve: prompt 207 tokens = 0 reused + 207 read in 243 ms (850.2 tok/s), net read in 243 ms (850.2 tok/s), 255 generated in 693 ms (367.8 tok/s), drafts accepted 239 of 239, 0 checkpoints
+basalt serve: prompt 215 tokens = 0 reused + 215 read in 247 ms (871.8 tok/s), net read in 247 ms (871.8 tok/s), 272 generated in 736 ms (369.5 tok/s), drafts accepted 255 of 255, 0 checkpoints
+basalt serve: prompt 202 tokens = 0 reused + 202 read in 244 ms (826.6 tok/s), net read in 244 ms (826.6 tok/s), 188 generated in 517 ms (363.5 tok/s), drafts accepted 176 of 176, 0 checkpoints
+basalt serve: prompt 222 tokens = 0 reused + 222 read in 246 ms (900.6 tok/s), net read in 246 ms (900.7 tok/s), 245 generated in 686 ms (357.0 tok/s), drafts accepted 229 of 229, 0 checkpoints
+basalt serve: prompt 199 tokens = 0 reused + 199 read in 245 ms (813.3 tok/s), net read in 245 ms (813.3 tok/s), 188 generated in 521 ms (360.6 tok/s), drafts accepted 176 of 176, 0 checkpoints
+basalt serve: prompt 208 tokens = 0 reused + 208 read in 245 ms (847.3 tok/s), net read in 245 ms (847.4 tok/s), 217 generated in 606 ms (357.9 tok/s), drafts accepted 203 of 203, 0 checkpoints
+basalt serve: prompt 238 tokens = 0 reused + 238 read in 316 ms (753.9 tok/s), net read in 316 ms (753.9 tok/s), 269 generated in 851 ms (316.2 tok/s), drafts accepted 252 of 252, 0 checkpoints
+basalt serve: prompt 278 tokens = 0 reused + 278 read in 321 ms (866.7 tok/s), net read in 321 ms (866.8 tok/s), 337 generated in 947 ms (356.0 tok/s), drafts accepted 315 of 315, 0 checkpoints
+basalt serve: prompt 183 tokens = 0 reused + 183 read in 244 ms (748.7 tok/s), net read in 244 ms (748.7 tok/s), 154 generated in 430 ms (358.2 tok/s), drafts accepted 144 of 144, 0 checkpoints
+basalt serve: prompt 223 tokens = 0 reused + 223 read in 247 ms (902.3 tok/s), net read in 247 ms (902.3 tok/s), 206 generated in 612 ms (336.6 tok/s), drafts accepted 193 of 193, 0 checkpoints
+basalt serve: prompt 228 tokens = 0 reused + 228 read in 303 ms (752.9 tok/s), net read in 303 ms (753.0 tok/s), 368 generated in 1100 ms (334.4 tok/s), drafts accepted 345 of 345, 0 checkpoints
+basalt serve: prompt 251 tokens = 0 reused + 251 read in 304 ms (825.4 tok/s), net read in 304 ms (825.4 tok/s), 351 generated in 958 ms (366.3 tok/s), drafts accepted 329 of 329, 0 checkpoints
+basalt serve: prompt 202 tokens = 0 reused + 202 read in 245 ms (824.8 tok/s), net read in 245 ms (824.9 tok/s), 204 generated in 562 ms (363.3 tok/s), drafts accepted 191 of 191, 0 checkpoints
+basalt serve: prompt 203 tokens = 0 reused + 203 read in 244 ms (830.7 tok/s), net read in 244 ms (830.7 tok/s), 206 generated in 563 ms (365.6 tok/s), drafts accepted 193 of 193, 0 checkpoints
+basalt serve: prompt 199 tokens = 0 reused + 199 read in 245 ms (812.9 tok/s), net read in 245 ms (812.9 tok/s), 260 generated in 732 ms (355.0 tok/s), drafts accepted 243 of 243, 0 checkpoints
+basalt serve: prompt 230 tokens = 0 reused + 230 read in 248 ms (926.0 tok/s), net read in 248 ms (926.0 tok/s), 282 generated in 912 ms (309.1 tok/s), drafts accepted 264 of 264, 0 checkpoints
+basalt serve: prompt 211 tokens = 0 reused + 211 read in 299 ms (705.3 tok/s), net read in 299 ms (705.4 tok/s), 275 generated in 787 ms (349.4 tok/s), drafts accepted 257 of 257, 0 checkpoints
+basalt serve: prompt 205 tokens = 0 reused + 205 read in 243 ms (843.6 tok/s), net read in 243 ms (843.6 tok/s), 557 generated in 1538 ms (362.2 tok/s), drafts accepted 522 of 522, 0 checkpoints
+basalt serve: prompt 230 tokens = 0 reused + 230 read in 248 ms (927.7 tok/s), net read in 248 ms (927.7 tok/s), 203 generated in 564 ms (359.9 tok/s), drafts accepted 190 of 190, 0 checkpoints
+basalt serve: prompt 211 tokens = 0 reused + 211 read in 245 ms (860.9 tok/s), net read in 245 ms (861.0 tok/s), 312 generated in 863 ms (361.7 tok/s), drafts accepted 292 of 292, 0 checkpoints
+basalt serve: prompt 198 tokens = 0 reused + 198 read in 244 ms (811.5 tok/s), net read in 244 ms (811.5 tok/s), 286 generated in 921 ms (310.4 tok/s), drafts accepted 268 of 268, 0 checkpoints
+basalt serve: prompt 213 tokens = 0 reused + 213 read in 299 ms (711.5 tok/s), net read in 299 ms (711.5 tok/s), 242 generated in 702 ms (344.9 tok/s), drafts accepted 226 of 226, 0 checkpoints
+basalt serve: prompt 232 tokens = 0 reused + 232 read in 246 ms (944.2 tok/s), net read in 246 ms (944.2 tok/s), 426 generated in 1181 ms (360.7 tok/s), drafts accepted 399 of 399, 0 checkpoints
+basalt serve: prompt 196 tokens = 0 reused + 196 read in 268 ms (731.5 tok/s), net read in 268 ms (731.6 tok/s), 209 generated in 628 ms (333.0 tok/s), drafts accepted 195 of 195, 0 checkpoints
+basalt serve: prompt 260 tokens = 0 reused + 260 read in 319 ms (815.4 tok/s), net read in 319 ms (815.4 tok/s), 504 generated in 1419 ms (355.2 tok/s), drafts accepted 472 of 472, 0 checkpoints
+basalt serve: prompt 201 tokens = 0 reused + 201 read in 309 ms (651.1 tok/s), net read in 309 ms (651.1 tok/s), 226 generated in 697 ms (324.2 tok/s), drafts accepted 211 of 211, 0 checkpoints
+basalt serve: prompt 341 tokens = 0 reused + 341 read in 343 ms (993.3 tok/s), net read in 343 ms (993.4 tok/s), 453 generated in 1359 ms (333.3 tok/s), drafts accepted 424 of 424, 0 checkpoints
+basalt serve: prompt 204 tokens = 0 reused + 204 read in 308 ms (662.5 tok/s), net read in 308 ms (662.5 tok/s), 231 generated in 718 ms (321.6 tok/s), drafts accepted 216 of 216, 0 checkpoints
+basalt serve: prompt 206 tokens = 0 reused + 206 read in 263 ms (781.9 tok/s), net read in 263 ms (781.9 tok/s), 175 generated in 498 ms (351.1 tok/s), drafts accepted 164 of 164, 0 checkpoints
+basalt serve: prompt 201 tokens = 0 reused + 201 read in 262 ms (768.1 tok/s), net read in 262 ms (768.2 tok/s), 205 generated in 609 ms (336.8 tok/s), drafts accepted 192 of 192, 0 checkpoints
+basalt serve: prompt 223 tokens = 0 reused + 223 read in 257 ms (866.7 tok/s), net read in 257 ms (866.7 tok/s), 214 generated in 684 ms (312.7 tok/s), drafts accepted 200 of 200, 0 checkpoints
+basalt serve: prompt 227 tokens = 0 reused + 227 read in 313 ms (726.3 tok/s), net read in 313 ms (726.3 tok/s), 213 generated in 657 ms (324.2 tok/s), drafts accepted 199 of 199, 0 checkpoints
+basalt serve: prompt 219 tokens = 0 reused + 219 read in 252 ms (868.2 tok/s), net read in 252 ms (868.3 tok/s), 274 generated in 778 ms (352.0 tok/s), drafts accepted 256 of 256, 0 checkpoints
+basalt serve: prompt 217 tokens = 0 reused + 217 read in 246 ms (882.6 tok/s), net read in 246 ms (882.7 tok/s), 308 generated in 862 ms (357.2 tok/s), drafts accepted 288 of 288, 0 checkpoints
+basalt serve: prompt 174 tokens = 0 reused + 174 read in 243 ms (715.0 tok/s), net read in 243 ms (715.1 tok/s), 1400 generated in 4436 ms (315.6 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 171 tokens = 0 reused + 171 read in 295 ms (579.2 tok/s), net read in 295 ms (579.2 tok/s), 846 generated in 2383 ms (355.0 tok/s), drafts accepted 793 of 793, 0 checkpoints
+basalt serve: prompt 161 tokens = 0 reused + 161 read in 243 ms (661.6 tok/s), net read in 243 ms (661.6 tok/s), 1078 generated in 3571 ms (301.9 tok/s), drafts accepted 1010 of 1010, 0 checkpoints
+basalt serve: prompt 203 tokens = 0 reused + 203 read in 298 ms (681.8 tok/s), net read in 298 ms (681.8 tok/s), 733 generated in 2067 ms (354.6 tok/s), drafts accepted 687 of 687, 0 checkpoints
+basalt serve: prompt 174 tokens = 0 reused + 174 read in 245 ms (711.1 tok/s), net read in 245 ms (711.1 tok/s), 585 generated in 1613 ms (362.6 tok/s), drafts accepted 548 of 548, 0 checkpoints
+basalt serve: prompt 159 tokens = 0 reused + 159 read in 243 ms (653.1 tok/s), net read in 243 ms (653.1 tok/s), 1081 generated in 3663 ms (295.1 tok/s), drafts accepted 1013 of 1013, 0 checkpoints
+basalt serve: prompt 164 tokens = 0 reused + 164 read in 294 ms (557.6 tok/s), net read in 294 ms (557.6 tok/s), 699 generated in 2445 ms (285.9 tok/s), drafts accepted 655 of 655, 0 checkpoints
+basalt serve: prompt 199 tokens = 0 reused + 199 read in 298 ms (668.5 tok/s), net read in 298 ms (668.6 tok/s), 966 generated in 2777 ms (347.9 tok/s), drafts accepted 905 of 905, 0 checkpoints
+basalt serve: prompt 176 tokens = 0 reused + 176 read in 295 ms (596.0 tok/s), net read in 295 ms (596.0 tok/s), 828 generated in 2454 ms (337.4 tok/s), drafts accepted 776 of 776, 0 checkpoints
+basalt serve: prompt 170 tokens = 0 reused + 170 read in 294 ms (578.7 tok/s), net read in 294 ms (578.7 tok/s), 581 generated in 1643 ms (353.6 tok/s), drafts accepted 544 of 544, 0 checkpoints
+basalt serve: prompt 179 tokens = 0 reused + 179 read in 243 ms (735.3 tok/s), net read in 243 ms (735.3 tok/s), 1079 generated in 3669 ms (294.1 tok/s), drafts accepted 1011 of 1011, 0 checkpoints
+basalt serve: prompt 166 tokens = 0 reused + 166 read in 294 ms (564.3 tok/s), net read in 294 ms (564.4 tok/s), 476 generated in 1364 ms (349.1 tok/s), drafts accepted 446 of 446, 0 checkpoints
+basalt serve: prompt 229 tokens = 0 reused + 229 read in 248 ms (921.8 tok/s), net read in 248 ms (921.9 tok/s), 1183 generated in 3783 ms (312.7 tok/s), drafts accepted 1109 of 1109, 0 checkpoints
+basalt serve: prompt 216 tokens = 0 reused + 216 read in 301 ms (718.6 tok/s), net read in 301 ms (718.6 tok/s), 992 generated in 2862 ms (346.6 tok/s), drafts accepted 930 of 930, 0 checkpoints
+basalt serve: prompt 176 tokens = 0 reused + 176 read in 295 ms (596.4 tok/s), net read in 295 ms (596.4 tok/s), 831 generated in 2312 ms (359.4 tok/s), drafts accepted 779 of 779, 0 checkpoints
+basalt serve: prompt 162 tokens = 0 reused + 162 read in 242 ms (668.7 tok/s), net read in 242 ms (668.7 tok/s), 952 generated in 2777 ms (342.8 tok/s), drafts accepted 892 of 892, 0 checkpoints
+basalt serve: prompt 160 tokens = 0 reused + 160 read in 294 ms (543.8 tok/s), net read in 294 ms (543.8 tok/s), 342 generated in 986 ms (346.9 tok/s), drafts accepted 320 of 320, 0 checkpoints
+basalt serve: prompt 164 tokens = 0 reused + 164 read in 295 ms (556.7 tok/s), net read in 295 ms (556.7 tok/s), 240 generated in 664 ms (361.3 tok/s), drafts accepted 225 of 225, 0 checkpoints
+basalt serve: prompt 196 tokens = 0 reused + 196 read in 244 ms (803.0 tok/s), net read in 244 ms (803.1 tok/s), 1400 generated in 4786 ms (292.5 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 164 tokens = 0 reused + 164 read in 294 ms (557.0 tok/s), net read in 294 ms (557.0 tok/s), 761 generated in 2656 ms (286.6 tok/s), drafts accepted 713 of 713, 0 checkpoints
+basalt serve: prompt 161 tokens = 0 reused + 161 read in 294 ms (547.9 tok/s), net read in 294 ms (547.9 tok/s), 859 generated in 3002 ms (286.1 tok/s), drafts accepted 805 of 805, 0 checkpoints
+basalt serve: prompt 190 tokens = 0 reused + 190 read in 297 ms (640.8 tok/s), net read in 297 ms (640.8 tok/s), 1400 generated in 3954 ms (354.1 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 171 tokens = 0 reused + 171 read in 296 ms (577.9 tok/s), net read in 296 ms (577.9 tok/s), 1244 generated in 3600 ms (345.6 tok/s), drafts accepted 1166 of 1166, 0 checkpoints
+basalt serve: prompt 266 tokens = 0 reused + 266 read in 406 ms (655.7 tok/s), net read in 406 ms (655.7 tok/s), 157 generated in 456 ms (344.6 tok/s), drafts accepted 147 of 147, 0 checkpoints
+basalt serve: prompt 174 tokens = 0 reused + 174 read in 242 ms (717.6 tok/s), net read in 242 ms (717.6 tok/s), 347 generated in 945 ms (367.3 tok/s), drafts accepted 325 of 325, 0 checkpoints
+basalt serve: prompt 179 tokens = 0 reused + 179 read in 244 ms (732.4 tok/s), net read in 244 ms (732.4 tok/s), 191 generated in 537 ms (355.4 tok/s), drafts accepted 179 of 179, 0 checkpoints
+basalt serve: prompt 165 tokens = 0 reused + 165 read in 245 ms (673.7 tok/s), net read in 245 ms (673.7 tok/s), 1031 generated in 2858 ms (360.7 tok/s), drafts accepted 966 of 966, 0 checkpoints
+basalt serve: prompt 160 tokens = 0 reused + 160 read in 295 ms (541.7 tok/s), net read in 295 ms (541.7 tok/s), 175 generated in 603 ms (290.4 tok/s), drafts accepted 164 of 164, 0 checkpoints
+basalt serve: prompt 167 tokens = 0 reused + 167 read in 289 ms (578.4 tok/s), net read in 289 ms (578.5 tok/s), 1242 generated in 3451 ms (359.9 tok/s), drafts accepted 1164 of 1164, 0 checkpoints
+basalt serve: prompt 181 tokens = 0 reused + 181 read in 288 ms (627.6 tok/s), net read in 288 ms (627.7 tok/s), 1400 generated in 3914 ms (357.7 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 184 tokens = 0 reused + 184 read in 245 ms (750.5 tok/s), net read in 245 ms (750.6 tok/s), 880 generated in 2884 ms (305.2 tok/s), drafts accepted 825 of 825, 0 checkpoints
+basalt serve: prompt 173 tokens = 0 reused + 173 read in 300 ms (577.2 tok/s), net read in 300 ms (577.2 tok/s), 463 generated in 1713 ms (270.3 tok/s), drafts accepted 434 of 434, 0 checkpoints
+basalt serve: prompt 164 tokens = 0 reused + 164 read in 318 ms (515.1 tok/s), net read in 318 ms (515.2 tok/s), 228 generated in 873 ms (261.1 tok/s), drafts accepted 213 of 213, 0 checkpoints
+basalt serve: prompt 168 tokens = 0 reused + 168 read in 320 ms (524.5 tok/s), net read in 320 ms (524.6 tok/s), 710 generated in 2189 ms (324.4 tok/s), drafts accepted 665 of 665, 0 checkpoints
+basalt serve: prompt 205 tokens = 0 reused + 205 read in 312 ms (657.4 tok/s), net read in 312 ms (657.4 tok/s), 696 generated in 2534 ms (274.7 tok/s), drafts accepted 652 of 652, 0 checkpoints
+basalt serve: prompt 172 tokens = 0 reused + 172 read in 316 ms (543.9 tok/s), net read in 316 ms (543.9 tok/s), 705 generated in 2050 ms (343.8 tok/s), drafts accepted 660 of 660, 0 checkpoints
+basalt serve: prompt 166 tokens = 0 reused + 166 read in 263 ms (632.2 tok/s), net read in 263 ms (632.2 tok/s), 805 generated in 2371 ms (339.6 tok/s), drafts accepted 754 of 754, 0 checkpoints
+basalt serve: prompt 170 tokens = 0 reused + 170 read in 317 ms (537.0 tok/s), net read in 317 ms (537.1 tok/s), 1179 generated in 4113 ms (286.6 tok/s), drafts accepted 1105 of 1105, 0 checkpoints
+basalt serve: prompt 193 tokens = 0 reused + 193 read in 323 ms (596.8 tok/s), net read in 323 ms (596.8 tok/s), 886 generated in 3267 ms (271.2 tok/s), drafts accepted 830 of 830, 0 checkpoints
+basalt serve: prompt 167 tokens = 0 reused + 167 read in 316 ms (528.4 tok/s), net read in 316 ms (528.5 tok/s), 559 generated in 1635 ms (341.8 tok/s), drafts accepted 524 of 524, 0 checkpoints
+basalt serve: prompt 195 tokens = 0 reused + 195 read in 265 ms (735.7 tok/s), net read in 265 ms (735.7 tok/s), 1046 generated in 3107 ms (336.7 tok/s), drafts accepted 980 of 980, 0 checkpoints
+basalt serve: prompt 165 tokens = 0 reused + 165 read in 317 ms (521.0 tok/s), net read in 317 ms (521.1 tok/s), 107 generated in 371 ms (288.8 tok/s), drafts accepted 100 of 100, 0 checkpoints
+basalt serve: prompt 178 tokens = 0 reused + 178 read in 266 ms (668.6 tok/s), net read in 266 ms (668.6 tok/s), 632 generated in 1875 ms (337.1 tok/s), drafts accepted 592 of 592, 0 checkpoints
+basalt serve: prompt 162 tokens = 0 reused + 162 read in 262 ms (617.2 tok/s), net read in 262 ms (617.2 tok/s), 1400 generated in 4708 ms (297.3 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 173 tokens = 0 reused + 173 read in 316 ms (547.2 tok/s), net read in 316 ms (547.3 tok/s), 1262 generated in 3891 ms (324.4 tok/s), drafts accepted 1183 of 1183, 0 checkpoints
+basalt serve: prompt 163 tokens = 0 reused + 163 read in 314 ms (518.8 tok/s), net read in 314 ms (518.8 tok/s), 209 generated in 753 ms (277.7 tok/s), drafts accepted 195 of 195, 0 checkpoints
+basalt serve: prompt 168 tokens = 0 reused + 168 read in 315 ms (532.7 tok/s), net read in 315 ms (532.7 tok/s), 1234 generated in 3839 ms (321.4 tok/s), drafts accepted 1156 of 1156, 0 checkpoints
+basalt serve: prompt 170 tokens = 0 reused + 170 read in 271 ms (627.9 tok/s), net read in 271 ms (627.9 tok/s), 146 generated in 461 ms (317.0 tok/s), drafts accepted 136 of 136, 0 checkpoints
+basalt serve: prompt 180 tokens = 0 reused + 180 read in 267 ms (673.9 tok/s), net read in 267 ms (673.9 tok/s), 898 generated in 2897 ms (310.0 tok/s), drafts accepted 841 of 841, 0 checkpoints
+basalt serve: prompt 168 tokens = 0 reused + 168 read in 332 ms (505.4 tok/s), net read in 332 ms (505.4 tok/s), 511 generated in 1478 ms (345.8 tok/s), drafts accepted 479 of 479, 0 checkpoints
+basalt serve: prompt 164 tokens = 0 reused + 164 read in 265 ms (619.6 tok/s), net read in 265 ms (619.6 tok/s), 664 generated in 2380 ms (278.9 tok/s), drafts accepted 622 of 622, 0 checkpoints
+basalt serve: prompt 174 tokens = 0 reused + 174 read in 315 ms (551.9 tok/s), net read in 315 ms (551.9 tok/s), 244 generated in 897 ms (272.1 tok/s), drafts accepted 228 of 228, 0 checkpoints
+basalt serve: prompt 167 tokens = 0 reused + 167 read in 315 ms (530.4 tok/s), net read in 315 ms (530.5 tok/s), 412 generated in 1474 ms (279.4 tok/s), drafts accepted 386 of 386, 0 checkpoints
+basalt serve: prompt 160 tokens = 0 reused + 160 read in 312 ms (512.4 tok/s), net read in 312 ms (512.4 tok/s), 566 generated in 2075 ms (272.7 tok/s), drafts accepted 530 of 530, 0 checkpoints
+basalt serve: prompt 165 tokens = 0 reused + 165 read in 315 ms (523.9 tok/s), net read in 315 ms (523.9 tok/s), 599 generated in 2202 ms (272.1 tok/s), drafts accepted 561 of 561, 0 checkpoints
+basalt serve: prompt 167 tokens = 0 reused + 167 read in 317 ms (526.7 tok/s), net read in 317 ms (526.7 tok/s), 1400 generated in 5083 ms (275.4 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 315 tokens = 0 reused + 315 read in 425 ms (741.1 tok/s), net read in 425 ms (741.1 tok/s), 532 generated in 1564 ms (340.2 tok/s), drafts accepted 498 of 498, 0 checkpoints
+basalt serve: prompt 161 tokens = 0 reused + 161 read in 262 ms (613.8 tok/s), net read in 262 ms (613.8 tok/s), 440 generated in 1528 ms (287.9 tok/s), drafts accepted 412 of 412, 0 checkpoints
+basalt serve: prompt 176 tokens = 0 reused + 176 read in 317 ms (554.8 tok/s), net read in 317 ms (554.8 tok/s), 758 generated in 2230 ms (339.9 tok/s), drafts accepted 710 of 710, 0 checkpoints
+basalt serve: prompt 161 tokens = 0 reused + 161 read in 262 ms (615.1 tok/s), net read in 262 ms (615.1 tok/s), 884 generated in 2541 ms (347.9 tok/s), drafts accepted 828 of 828, 0 checkpoints
+basalt serve: prompt 169 tokens = 0 reused + 169 read in 308 ms (549.0 tok/s), net read in 308 ms (549.0 tok/s), 1157 generated in 3378 ms (342.5 tok/s), drafts accepted 1084 of 1084, 0 checkpoints
+basalt serve: prompt 279 tokens = 0 reused + 279 read in 348 ms (801.3 tok/s), net read in 348 ms (801.4 tok/s), 1400 generated in 4778 ms (293.0 tok/s), drafts accepted 1312 of 1312, 0 checkpoints
+basalt serve: prompt 172 tokens = 0 reused + 172 read in 295 ms (582.2 tok/s), net read in 295 ms (582.2 tok/s), 531 generated in 1891 ms (280.8 tok/s), drafts accepted 497 of 497, 0 checkpoints
+basalt serve: prompt 167 tokens = 0 reused + 167 read in 295 ms (566.5 tok/s), net read in 295 ms (566.5 tok/s), 1011 generated in 3606 ms (280.4 tok/s), drafts accepted 947 of 947, 0 checkpoints
+basalt serve: prompt 171 tokens = 0 reused + 171 read in 298 ms (574.2 tok/s), net read in 298 ms (574.2 tok/s), 205 generated in 723 ms (283.4 tok/s), drafts accepted 192 of 192, 0 checkpoints
+basalt serve: prompt 183 tokens = 0 reused + 183 read in 299 ms (612.5 tok/s), net read in 299 ms (612.5 tok/s), 1039 generated in 3739 ms (277.9 tok/s), drafts accepted 974 of 974, 0 checkpoints
+basalt serve: prompt 171 tokens = 0 reused + 171 read in 297 ms (574.8 tok/s), net read in 297 ms (574.8 tok/s), 1152 generated in 3339 ms (345.0 tok/s), drafts accepted 1080 of 1080, 0 checkpoints
+basalt serve: prompt 178 tokens = 0 reused + 178 read in 296 ms (601.4 tok/s), net read in 296 ms (601.4 tok/s), 640 generated in 1783 ms (359.0 tok/s), drafts accepted 600 of 600, 0 checkpoints
+basalt serve: prompt 169 tokens = 0 reused + 169 read in 245 ms (690.3 tok/s), net read in 245 ms (690.3 tok/s), 1302 generated in 4336 ms (300.3 tok/s), drafts accepted 1220 of 1220, 0 checkpoints
+basalt serve: prompt 254 tokens = 0 reused + 254 read in 308 ms (823.9 tok/s), net read in 308 ms (823.9 tok/s), 737 generated in 2178 ms (338.4 tok/s), drafts accepted 690 of 690, 0 checkpoints
+basalt serve: prompt 748 tokens = 0 reused + 748 read in 446 ms (1676.3 tok/s), net read in 446 ms (1676.3 tok/s), 98 generated in 302 ms (324.9 tok/s), drafts accepted 91 of 91, 0 checkpoints
+basalt serve: prompt 717 tokens = 0 reused + 717 read in 474 ms (1512.6 tok/s), net read in 474 ms (1512.7 tok/s), 225 generated in 828 ms (271.9 tok/s), drafts accepted 210 of 210, 0 checkpoints
+basalt serve: prompt 740 tokens = 0 reused + 740 read in 542 ms (1366.5 tok/s), net read in 542 ms (1366.5 tok/s), 270 generated in 824 ms (327.7 tok/s), drafts accepted 253 of 253, 0 checkpoints
+basalt serve: prompt 849 tokens = 0 reused + 849 read in 562 ms (1511.8 tok/s), net read in 562 ms (1511.8 tok/s), 172 generated in 521 ms (330.1 tok/s), drafts accepted 161 of 161, 0 checkpoints
+basalt serve: prompt 682 tokens = 0 reused + 682 read in 444 ms (1534.7 tok/s), net read in 444 ms (1534.7 tok/s), 239 generated in 689 ms (347.1 tok/s), drafts accepted 224 of 224, 0 checkpoints
+basalt serve: prompt 725 tokens = 0 reused + 725 read in 438 ms (1653.7 tok/s), net read in 438 ms (1653.8 tok/s), 187 generated in 536 ms (348.9 tok/s), drafts accepted 175 of 175, 0 checkpoints
+basalt serve: prompt 683 tokens = 0 reused + 683 read in 442 ms (1546.4 tok/s), net read in 442 ms (1546.5 tok/s), 184 generated in 529 ms (347.8 tok/s), drafts accepted 172 of 172, 0 checkpoints
+basalt serve: prompt 730 tokens = 0 reused + 730 read in 449 ms (1626.2 tok/s), net read in 449 ms (1626.2 tok/s), 131 generated in 396 ms (330.7 tok/s), drafts accepted 122 of 122, 0 checkpoints
+basalt serve: prompt 733 tokens = 0 reused + 733 read in 441 ms (1662.6 tok/s), net read in 441 ms (1662.6 tok/s), 256 generated in 740 ms (346.1 tok/s), drafts accepted 240 of 240, 0 checkpoints
+basalt serve: prompt 724 tokens = 0 reused + 724 read in 462 ms (1567.5 tok/s), net read in 462 ms (1567.5 tok/s), 119 generated in 433 ms (275.0 tok/s), drafts accepted 111 of 111, 0 checkpoints
+basalt serve: prompt 761 tokens = 0 reused + 761 read in 543 ms (1400.4 tok/s), net read in 543 ms (1400.5 tok/s), 306 generated in 896 ms (341.4 tok/s), drafts accepted 286 of 286, 0 checkpoints
+basalt serve: prompt 726 tokens = 0 reused + 726 read in 450 ms (1612.0 tok/s), net read in 450 ms (1612.1 tok/s), 186 generated in 536 ms (346.9 tok/s), drafts accepted 174 of 174, 0 checkpoints
+basalt serve: prompt 718 tokens = 0 reused + 718 read in 436 ms (1647.0 tok/s), net read in 436 ms (1647.0 tok/s), 173 generated in 512 ms (338.0 tok/s), drafts accepted 162 of 162, 0 checkpoints
+basalt serve: prompt 711 tokens = 0 reused + 711 read in 443 ms (1606.0 tok/s), net read in 443 ms (1606.1 tok/s), 326 generated in 963 ms (338.6 tok/s), drafts accepted 305 of 305, 0 checkpoints
+basalt serve: prompt 703 tokens = 0 reused + 703 read in 433 ms (1624.1 tok/s), net read in 433 ms (1624.1 tok/s), 171 generated in 502 ms (340.7 tok/s), drafts accepted 160 of 160, 0 checkpoints
+basalt serve: prompt 732 tokens = 0 reused + 732 read in 512 ms (1429.2 tok/s), net read in 512 ms (1429.2 tok/s), 123 generated in 372 ms (330.9 tok/s), drafts accepted 115 of 115, 0 checkpoints
+basalt serve: prompt 658 tokens = 0 reused + 658 read in 425 ms (1549.8 tok/s), net read in 425 ms (1549.9 tok/s), 124 generated in 350 ms (353.9 tok/s), drafts accepted 116 of 116, 0 checkpoints
+basalt serve: prompt 700 tokens = 0 reused + 700 read in 430 ms (1629.1 tok/s), net read in 430 ms (1629.1 tok/s), 38 generated in 127 ms (299.6 tok/s), drafts accepted 35 of 35, 0 checkpoints
+basalt serve: prompt 685 tokens = 0 reused + 685 read in 432 ms (1587.1 tok/s), net read in 432 ms (1587.1 tok/s), 145 generated in 431 ms (336.2 tok/s), drafts accepted 135 of 135, 0 checkpoints
+basalt serve: prompt 765 tokens = 0 reused + 765 read in 446 ms (1713.3 tok/s), net read in 446 ms (1713.4 tok/s), 137 generated in 398 ms (344.4 tok/s), drafts accepted 128 of 128, 0 checkpoints
+basalt serve: prompt 794 tokens = 0 reused + 794 read in 513 ms (1548.0 tok/s), net read in 513 ms (1548.0 tok/s), 128 generated in 372 ms (344.1 tok/s), drafts accepted 120 of 120, 0 checkpoints
+basalt serve: prompt 690 tokens = 0 reused + 690 read in 446 ms (1548.4 tok/s), net read in 446 ms (1548.4 tok/s), 206 generated in 579 ms (356.0 tok/s), drafts accepted 193 of 193, 0 checkpoints
+basalt serve: prompt 703 tokens = 0 reused + 703 read in 434 ms (1621.5 tok/s), net read in 434 ms (1621.5 tok/s), 205 generated in 579 ms (354.4 tok/s), drafts accepted 192 of 192, 0 checkpoints
+basalt serve: prompt 710 tokens = 0 reused + 710 read in 436 ms (1628.5 tok/s), net read in 436 ms (1628.6 tok/s), 344 generated in 974 ms (353.1 tok/s), drafts accepted 322 of 322, 0 checkpoints
+basalt serve: prompt 753 tokens = 0 reused + 753 read in 523 ms (1438.5 tok/s), net read in 523 ms (1438.5 tok/s), 155 generated in 478 ms (324.0 tok/s), drafts accepted 145 of 145, 0 checkpoints
+basalt serve: prompt 743 tokens = 0 reused + 743 read in 444 ms (1675.1 tok/s), net read in 444 ms (1675.1 tok/s), 145 generated in 436 ms (332.2 tok/s), drafts accepted 135 of 135, 0 checkpoints
+basalt serve: prompt 780 tokens = 0 reused + 780 read in 517 ms (1508.0 tok/s), net read in 517 ms (1508.7 tok/s), 320 generated in 890 ms (359.4 tok/s), drafts accepted 300 of 300, 0 checkpoints
+basalt serve: prompt 744 tokens = 0 reused + 744 read in 457 ms (1629.0 tok/s), net read in 457 ms (1629.1 tok/s), 183 generated in 548 ms (333.7 tok/s), drafts accepted 171 of 171, 0 checkpoints
+basalt serve: prompt 763 tokens = 0 reused + 763 read in 457 ms (1669.3 tok/s), net read in 457 ms (1669.3 tok/s), 238 generated in 685 ms (347.4 tok/s), drafts accepted 223 of 223, 0 checkpoints
+basalt serve: prompt 738 tokens = 0 reused + 738 read in 539 ms (1369.4 tok/s), net read in 539 ms (1369.4 tok/s), 188 generated in 535 ms (351.5 tok/s), drafts accepted 176 of 176, 0 checkpoints
+basalt serve: prompt 755 tokens = 0 reused + 755 read in 457 ms (1653.6 tok/s), net read in 457 ms (1653.7 tok/s), 233 generated in 673 ms (346.0 tok/s), drafts accepted 218 of 218, 0 checkpoints
+basalt serve: prompt 894 tokens = 0 reused + 894 read in 550 ms (1625.6 tok/s), net read in 550 ms (1625.6 tok/s), 131 generated in 401 ms (326.8 tok/s), drafts accepted 122 of 122, 0 checkpoints
+basalt serve: prompt 701 tokens = 0 reused + 701 read in 448 ms (1564.8 tok/s), net read in 448 ms (1564.8 tok/s), 111 generated in 318 ms (348.6 tok/s), drafts accepted 104 of 104, 0 checkpoints
+basalt serve: prompt 696 tokens = 0 reused + 696 read in 441 ms (1577.0 tok/s), net read in 441 ms (1577.0 tok/s), 80 generated in 242 ms (331.2 tok/s), drafts accepted 75 of 75, 0 checkpoints
+basalt serve: prompt 779 tokens = 0 reused + 779 read in 536 ms (1452.8 tok/s), net read in 536 ms (1453.4 tok/s), 165 generated in 504 ms (327.5 tok/s), drafts accepted 154 of 154, 0 checkpoints
+basalt serve: prompt 804 tokens = 0 reused + 804 read in 527 ms (1524.9 tok/s), net read in 527 ms (1524.9 tok/s), 194 generated in 581 ms (333.8 tok/s), drafts accepted 181 of 181, 0 checkpoints
+basalt serve: prompt 737 tokens = 0 reused + 737 read in 439 ms (1677.4 tok/s), net read in 439 ms (1677.4 tok/s), 181 generated in 533 ms (339.9 tok/s), drafts accepted 169 of 169, 0 checkpoints
+basalt serve: prompt 728 tokens = 0 reused + 728 read in 535 ms (1360.1 tok/s), net read in 535 ms (1360.1 tok/s), 548 generated in 1552 ms (353.1 tok/s), drafts accepted 513 of 513, 0 checkpoints
+basalt serve: prompt 739 tokens = 0 reused + 739 read in 459 ms (1608.4 tok/s), net read in 459 ms (1608.4 tok/s), 185 generated in 536 ms (344.9 tok/s), drafts accepted 173 of 173, 0 checkpoints
+basalt serve: prompt 819 tokens = 0 reused + 819 read in 540 ms (1517.5 tok/s), net read in 540 ms (1517.5 tok/s), 177 generated in 527 ms (335.6 tok/s), drafts accepted 165 of 165, 0 checkpoints
+basalt serve: prompt 693 tokens = 0 reused + 693 read in 445 ms (1557.8 tok/s), net read in 445 ms (1557.8 tok/s), 49 generated in 171 ms (286.6 tok/s), drafts accepted 45 of 45, 0 checkpoints
+basalt serve: prompt 764 tokens = 0 reused + 764 read in 446 ms (1711.8 tok/s), net read in 446 ms (1711.9 tok/s), 231 generated in 695 ms (332.2 tok/s), drafts accepted 216 of 216, 0 checkpoints
+basalt serve: prompt 709 tokens = 0 reused + 709 read in 458 ms (1547.6 tok/s), net read in 458 ms (1547.6 tok/s), 132 generated in 414 ms (318.9 tok/s), drafts accepted 123 of 123, 0 checkpoints
+basalt serve: prompt 725 tokens = 0 reused + 725 read in 439 ms (1653.1 tok/s), net read in 439 ms (1653.1 tok/s), 332 generated in 956 ms (347.3 tok/s), drafts accepted 311 of 311, 0 checkpoints
+basalt serve: prompt 728 tokens = 0 reused + 728 read in 551 ms (1321.0 tok/s), net read in 551 ms (1321.0 tok/s), 208 generated in 613 ms (339.5 tok/s), drafts accepted 195 of 195, 0 checkpoints
+basalt serve: prompt 737 tokens = 0 reused + 737 read in 438 ms (1683.3 tok/s), net read in 438 ms (1683.3 tok/s), 188 generated in 543 ms (346.0 tok/s), drafts accepted 176 of 176, 0 checkpoints
+basalt serve: prompt 830 tokens = 0 reused + 830 read in 524 ms (1583.7 tok/s), net read in 524 ms (1583.7 tok/s), 302 generated in 842 ms (358.9 tok/s), drafts accepted 283 of 283, 0 checkpoints
+basalt serve: prompt 700 tokens = 0 reused + 700 read in 435 ms (1610.4 tok/s), net read in 435 ms (1610.4 tok/s), 125 generated in 357 ms (349.7 tok/s), drafts accepted 117 of 117, 0 checkpoints
+basalt serve: prompt 697 tokens = 0 reused + 697 read in 434 ms (1604.2 tok/s), net read in 434 ms (1604.2 tok/s), 174 generated in 499 ms (348.4 tok/s), drafts accepted 163 of 163, 0 checkpoints
+basalt serve: prompt 705 tokens = 0 reused + 705 read in 435 ms (1621.9 tok/s), net read in 435 ms (1621.9 tok/s), 201 generated in 589 ms (341.3 tok/s), drafts accepted 188 of 188, 0 checkpoints
+basalt serve: prompt 9003 tokens = 0 reused + 9003 read in 5147 ms (1749.2 tok/s), net read in 5147 ms (1749.2 tok/s), 597 generated in 1796 ms (332.3 tok/s), drafts accepted 559 of 559, 0 checkpoints
+basalt serve: prompt 12681 tokens = 0 reused + 12681 read in 7103 ms (1785.2 tok/s), net read in 7103 ms (1785.2 tok/s), 754 generated in 2352 ms (320.6 tok/s), drafts accepted 706 of 706, 0 checkpoints
+basalt serve: prompt 16328 tokens = 0 reused + 16328 read in 9463 ms (1725.4 tok/s), net read in 9463 ms (1725.4 tok/s), 1014 generated in 3192 ms (317.7 tok/s), drafts accepted 950 of 950, 0 checkpoints
+basalt serve: prompt 20500 tokens = 0 reused + 20500 read in 12767 ms (1605.7 tok/s), net read in 12767 ms (1605.7 tok/s), 1042 generated in 3303 ms (315.4 tok/s), drafts accepted 976 of 976, 0 checkpoints
+basalt serve: prompt 24390 tokens = 0 reused + 24390 read in 14609 ms (1669.5 tok/s), net read in 14609 ms (1669.5 tok/s), 1200 generated in 3810 ms (314.9 tok/s), drafts accepted 1125 of 1125, 0 checkpoints
+basalt serve: prompt 28265 tokens = 0 reused + 28265 read in 16735 ms (1689.0 tok/s), net read in 16734 ms (1689.0 tok/s), 1200 generated in 3885 ms (308.9 tok/s), drafts accepted 1125 of 1125, 0 checkpoints
+basalt serve: prompt 31308 tokens = 0 reused + 31308 read in 19452 ms (1609.5 tok/s), net read in 19452 ms (1609.5 tok/s), 1200 generated in 3821 ms (314.1 tok/s), drafts accepted 1125 of 1125, 0 checkpoints
