@@ -35,7 +35,7 @@ Paired difference in mean KLD is `-0.000162`, far inside the `±0.0032` error ba
 | base | `b9128949` (current #4358 head) | `a246a92750` (90 ahead / 1100 behind `b9128949` as of 2026-12-27) |
 | measured gain (ABBA, `ec81fa82`) | prose 121.94 -> 123.53 tok/s (+1.31%), code 141.06 -> 142.74 (+1.18%) | not built here |
 
-Our reading: for STQ your version cannot run as written because the STQ head uses its own gemm path, not NVFP4 `window_gemm`; but your candidate-word scheme moves far fewer bytes on narrow draws and is the better long-term form once ported to STQ. So: take yours for NVFP4, and for STQ we would either port the candidate-word path onto your design or keep `52bfd8d` as the interim STQ step — whichever you prefer, and we will only open one PR after #4358 lands and you rebase. The STQ tensor commit (`648626e`) + P1 (`2ac1b9c`) stand alone as their own PR as you suggested.
+Our reading: your candidate-word scheme is the better design — it moves only a few hundred bytes per row on narrow draws (greedy / top-k ≤ 64) instead of our 381.5 KiB/row, and `--max-running 2` here uses top-k 64 so it hits the narrow path. Ours only exists because STQ does not use NVFP4 `window_gemm`. **So we would rather build on yours than open a competing head-split PR:** for NVFP4, yours (`841d19ab75`) is the head split; for STQ we would rebase your commit onto `b9128949` (keeping your authorship), keep our already-bit-exact STQ row cut at `r0 = draft_head_rows0`, and replace the whole-row copy with your `first_words` + merge path (same fallbacks: requested logits, history/penalties, grammar mask, wide top-k). Our `52bfd8d` would stay as a local A/B baseline only, not a separate PR. If you would rather open the head split yourself first, we will just wait for it and add the STQ piece on top — your call. The STQ tensor commit (`648626e`) + P1 (`2ac1b9c`) stand alone as their own PR as you suggested.
 
 Config, patches against `b9128949`, bilingual README (EN/ZH) and raw data: https://huggingface.co/MintoBHT/basalt-museglimmer-stq-tensor-2x5060ti (no weights).
 ```
@@ -73,7 +73,7 @@ mean KLD 配对差 `-0.000162`，远小于 `±0.0032` 误差棒；smoke（21 会
 | 基线 | `b9128949`（#4358 当前 head） | `a246a92750`（2026-12-27 相对 `b9128949` 领先 90 / 落后 1100） |
 | 实测收益（ABBA，`ec81fa82`） | prose 121.94 -> 123.53 tok/s（+1.31%），code 141.06 -> 142.74（+1.18%） | 本机未编译 |
 
-我们的判断：对 STQ，你的版本不能直接跑（STQ head 走自己的 gemm 路径，不是 NVFP4 `window_gemm`）；但你“只传候选词”的方案在窄采样下字节量远小于整行回传，移植到 STQ 上是更好的长期形态。所以建议：NVFP4 以你的为准；STQ 要么把候选词路径移植到你的设计上，要么把 `52bfd8d` 作为 STQ 的过渡实现——你定，等 #4358 落地并重基后我们只提一个 PR。STQ tensor（`648626e`）+ P1（`2ac1b9c`）按你说的单独成 PR。
+我们的判断：你的“只传候选词”方案更好——窄采样（greedy / top-k ≤ 64）下每行只过几百字节，而我们是整行 381.5 KiB；本机 `--max-running 2` 正好用 top-k 64，走的就是窄路径。我们的实现只是因为 STQ 不走 NVFP4 `window_gemm` 才存在。**所以我们更愿意基于你的来做，而不是另提一个竞争性的 head split PR**：NVFP4 上以你 `841d19ab75` 为准；STQ 上我们把你的提交重基到 `b9128949`（保留你的作者信息），沿用我们已 bit-exact 的 STQ 行切分（`r0 = draft_head_rows0`），把整行回传换成你的 `first_words` + 合并路径（回退条件相同：请求 logits、history/penalties、grammar mask、宽 top-k）。我们的 `52bfd8d` 只留作本地 A/B 对照，不单独提 PR。如果你更愿意自己先提 head split，我们就等你的 PR 落地再在上面加 STQ——由你决定。STQ tensor（`648626e`）+ P1（`2ac1b9c`）按你说的单独成 PR。
 
 配置、针对 `b9128949` 的补丁、双语 README（EN/ZH）与原始数据：https://huggingface.co/MintoBHT/basalt-museglimmer-stq-tensor-2x5060ti （不含权重）。
 ```
