@@ -1,0 +1,6 @@
+Code branch (3 commits on top of jesdga95/basalt PR #4358 snapshot ec81fa82):
+https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor
+
+Commits:/n- a01dfa1c67b7dd9688ae9cd05c7b77136e0fed95  museglimmer: STQ_PAIR1 packs in two-card tensor mode
+- 49f023dcd40685064e60f654d07da2f9c653e7eb  museglimmer: fuse the decode all-reduce with add_norm_pack and ffn_end
+- 6746790ba9c36b34f476031fab65241089b6e914  museglimmer: score the main head on both cards

@@ -1,0 +1,389 @@
+diff --git a/include/basalt/kernels/tp_allreduce.hpp b/include/basalt/kernels/tp_allreduce.hpp
+index e10f996..af2d445 100644
+--- a/include/basalt/kernels/tp_allreduce.hpp
++++ b/include/basalt/kernels/tp_allreduce.hpp
+@@ -121,6 +121,22 @@ bool tp_sync_recover(TpSync pair[2], int wait_ms, std::string& err);
+ /// more than the inbox holds goes in inbox-sized pieces.
+ void tp_allreduce_f32(const float* in_local, float* out, int n_elems, const TpSync& sync, void* stream);
+ 
++/// The STQ tensor branch's fused decode all-reduce + epilogue (kernels/glue.cu's add_norm_pack, bit for bit): one
++/// kernel does the PUSH protocol (the same ring and sync as tp_allreduce_f32) and then, per row, x += rms(y) * w
++/// (eps) and act = rms(x) * w_next (eps_next) as bf16, with y = this rank's `in_local` row plus the peer's in rank
++/// order.  `rows * width` must fit the inbox in one piece and width be at most 8192 (a multiple of 4); the caller's
++/// all-reduce output buffer is not written (the sums stay in registers).  A fixed small grid, a block per several
++/// rows, so every block of the protocol's arrival barrier is always resident.
++void tp_allreduce_f32_add_norm_fused(const float* in_local, float* x, const float* w, float eps, const float* w_next,
++                                     float eps_next, void* act, int rows, int width, const TpSync& sync, void* stream);
++
++/// The same fused all-reduce with kernels/glue.cu's ffn_end: x += rms(y) * n_post (eps_post) and, with `next_w`,
++/// act = bf16(rms(x) * next_w) and xn = rms(x) * next_w (eps) in fp32.  `next_w` null skips the pack (the last
++/// layer's rank 1).
++void tp_allreduce_f32_ffn_end_fused(const float* in_local, float* x, const float* n_post, float eps_post,
++                                    const float* next_w, float eps, void* act, float* xn, int rows, int width,
++                                    const TpSync& sync, void* stream);
++
+ /// Widest tp_allmax_f32.
+ inline constexpr int kTpAllmaxMax = 64;
+ 
+diff --git a/src/kernels/cuda/tp_allreduce.cu b/src/kernels/cuda/tp_allreduce.cu
+index 6d70e26..3c45ae6 100644
+--- a/src/kernels/cuda/tp_allreduce.cu
++++ b/src/kernels/cuda/tp_allreduce.cu
+@@ -1,6 +1,7 @@
+ // src/kernels/cuda/tp_allreduce.cu - model-agnostic 2-GPU All-Reduce and the sync pair over P2P or host memory
+ // (see include/basalt/kernels/tp_allreduce.hpp).
+ #include "basalt/kernels/tp_allreduce.hpp"
++#include "basalt/kernels/bf16_bits.hpp"
+ #include "basalt/kernels/pdl.hpp"
+ #include "basalt/kernels/tp_sync.cuh"
+ #include "basalt/core/card_link.hpp"
+@@ -194,6 +195,258 @@ tp_allreduce_f32_multi_kernel(const float* in_local, float* out,
+     }
+ }
+ 
++// ---- fused decode all-reduce + epilogue for the STQ tensor branch (glue.cu's add_norm_pack / ffn_end, bit for bit) ----
++// The multi_kernel's PUSH protocol unchanged (whole-payload 4-slot FP32 ring), then the glue epilogue runs per row in
++// the same thread-to-value layouts, the same sums and the same rounding as kernels/glue.cu, so the bits are those of
++// the split kernels.  The sums are computed in registers from this rank's `in_local` and the peer's inbox (`a + b` in
++// rank order), so `out` is never written: the caller's all-reduce output buffer is untouched.  The grid is fixed and
++// small (`min(rows, kFusedBlocks)`), a block covering several rows: the protocol's arrival barrier needs EVERY block
++// of the grid resident, and on a 36-SM card a grid of `rows` blocks of 512/1024 threads is not (measured: any grid
++// past the residency limit deadlocks both ranks until the 1 s timeout).  A block of 512 threads holds at most
++// kFusedPackHeld * 2 + kFusedHeld floats like add_norm_pack_kernel does, so residency never depends on registers.
++
++constexpr int kFusedBlocks = 16;
++constexpr int kFusedHeld = 32;       // a thread's values at 256 threads (rows up to 8192, as glue.cu's kHeld)
++constexpr int kFusedPackHeld = 16;   // at 512 threads (as glue.cu's kPackHeld)
++constexpr int kFusedEndHeld = 8;     // at 1024 threads (as glue.cu's kEndHeld)
++
++// the block's sum of v (every thread gets it), in glue.cu's block_sum order
++template <int T>
++__device__ float tp_block_sum(float v) {
++    __shared__ float part[T / 32];
++    __shared__ float total;
++#pragma unroll
++    for (int o = 16; o; o >>= 1) v += __shfl_xor_sync(0xffffffffu, v, o);
++    if ((threadIdx.x & 31) == 0) part[threadIdx.x >> 5] = v;
++    __syncthreads();
++    if (threadIdx.x == 0) {
++        float s = 0.f;
++        for (int i = 0; i < T / 32; ++i) s += part[i];
++        total = s;
++    }
++    __syncthreads();
++    const float r = total;
++    __syncthreads();
++    return r;
++}
++
++// Fused all-reduce + add_norm + norm_pack (glue.cu's add_norm_pack_kernel, one kernel): 512 threads, a block per up
++// to `rows / kFusedBlocks` rows.  The add's norm runs on the first 256 threads in glue's order (its 256-stride
++// values, warps' sums added in order by every thread), the pack's on all 512 (glue's 512-stride layout, rsqrtf).
++template <int kThreads>
++__global__ void __launch_bounds__(kThreads)
++tp_allreduce_f32_add_norm_fused_kernel(const float* in_local, float* x,
++                                       const float* __restrict__ w, float eps,
++                                       const float* __restrict__ w_next, float eps_next,
++                                       uint16_t* __restrict__ act, int rows, int width, int rank,
++                                       float* __restrict__ my_recv_base, float* __restrict__ peer_recv_base,
++                                       int stride, uint64_t* my_epoch, uint64_t* my_sig, uint64_t* peer_sig,
++                                       uint32_t* arrive_cnt, uint64_t* local_ready,
++                                       const uint32_t* abort_flag, uint32_t* timeout_flag) {
++    pdl_wait();
++    constexpr int kAddThreads = 256;   // glue.cu's kThreads (the add's norm)
++    __shared__ uint64_t s_ep;
++    __shared__ float part[16];
++    const int tid = threadIdx.x;
++    const int gtid = blockIdx.x * kThreads + tid;
++    const int gstride = gridDim.x * kThreads;
++    if (tid == 0) s_ep = *reinterpret_cast<const volatile uint64_t*>(my_epoch) + 1;
++    __syncthreads();
++    const uint64_t ep = s_ep;
++    const int slot = static_cast<int>(ep & (TpSync::kSlots - 1));
++
++    const int n_vec = (rows * width) >> 2;
++    const float4* in_v = reinterpret_cast<const float4*>(in_local);
++    float4* peer_v = reinterpret_cast<float4*>(peer_recv_base + (size_t) slot * (size_t) stride);
++    for (int i = gtid; i < n_vec; i += gstride) st_wt_v4_f32(peer_v + i, in_v[i]);
++
++    // the pack's weights (512-stride) while the payload is in flight
++    const int n = (width - tid + kThreads - 1) / kThreads;
++    float wv[kFusedPackHeld], nv[kFusedPackHeld];
++#pragma unroll
++    for (int j = 0; j < kFusedPackHeld; ++j) {
++        wv[j] = j < n ? w[tid + j * kThreads] : 0.f;
++        nv[j] = j < n ? w_next[tid + j * kThreads] : 0.f;
++    }
++
++    __syncthreads();
++    bool ok = true;
++    if (tid == 0) {
++        if (last_arrival(arrive_cnt, gridDim.x)) {
++            *my_epoch = ep;
++            st_release_sys_u64(peer_sig, ep);
++            ok = spin_wait_sig(my_sig, ep, abort_flag, timeout_flag);
++            if (ok) st_release_gpu_u64(local_ready, ep);
++        } else {
++            ok = spin_wait_gpu_sig(local_ready, ep, abort_flag, timeout_flag);
++            if (ok) (void) ld_acquire_sys_u64(my_sig);
++        }
++    }
++    const bool failed = __syncthreads_or(!ok);
++    pdl_launch_dependents();
++    if (failed) return;
++
++    const float* myv = my_recv_base + (size_t) slot * (size_t) stride;
++    // the peer's row lands in mapped host memory: read it ONCE per row into shared memory (32 KB a row), both norm
++    // layouts then read it from there; this rank's partial (`in_local`, VRAM) is re-read per layout, cheaply
++    __shared__ float brow[8192];
++    for (int r = blockIdx.x; r < rows; r += gridDim.x) {
++        const size_t off = (size_t) r * width;
++        // this rank's sum: y = a + b in rank order, at the add's 256-stride layout
++        const int n1 = tid < kAddThreads ? (width - tid + kAddThreads - 1) / kAddThreads : 0;
++        if (tid < kAddThreads) {
++#pragma unroll
++            for (int j = 0; j < kFusedHeld; ++j)
++                if (j < n1) brow[tid + j * kAddThreads] = __ldcg(myv + off + tid + j * kAddThreads);
++        }
++        float ss = 0.f;
++#pragma unroll
++        for (int j = 0; j < kFusedHeld; ++j)
++            if (j < n1) {
++                const int col = tid + j * kAddThreads;
++                const float a = in_local[off + col];
++                const float y = rank == 0 ? a + brow[col] : brow[col] + a;
++                ss = __fmaf_rn(y, y, ss);   // add_norm's ops, not left to contraction
++            }
++        const int lane = tid & 31, warp = tid >> 5;
++#pragma unroll
++        for (int o = 16; o; o >>= 1) ss += __shfl_xor_sync(0xffffffffu, ss, o);
++        if (lane == 0 && warp < kAddThreads / 32) part[warp] = ss;
++        __syncthreads();
++        if (tid == 0) {
++            float s = 0.f;
++            for (int i = 0; i < kAddThreads / 32; ++i) s += part[i];
++            part[0] = s;
++        }
++        __syncthreads();
++        const float inv = 1.0f / sqrtf(part[0] / (float) width + eps);
++        __syncthreads();   // part is reused
++        // the new residual and its sum of squares at the pack's 512-stride layout
++        float xv[kFusedPackHeld];
++        float s2 = 0.f;
++#pragma unroll
++        for (int j = 0; j < kFusedPackHeld; ++j)
++            if (j < n) {
++                const int col = tid + j * kThreads;
++                const float a = in_local[off + col];
++                const float yv = rank == 0 ? a + brow[col] : brow[col] + a;
++                xv[j] = __fmaf_rn(__fmul_rn(yv, inv), wv[j], x[off + col]);
++                x[off + col] = xv[j];
++                s2 = fmaf(xv[j], xv[j], s2);
++            }
++#pragma unroll
++        for (int o = 16; o > 0; o >>= 1) s2 += __shfl_xor_sync(0xffffffffu, s2, o);
++        if (lane == 0) part[warp] = s2;
++        __syncthreads();
++        float t = 0.0f;
++        for (int i = 0; i < kThreads / 32; ++i) t += part[i];
++        const float in = rsqrtf(t / (float) width + eps_next);
++#pragma unroll
++        for (int j = 0; j < kFusedPackHeld; ++j)
++            if (j < n) act[off + tid + j * kThreads] =
++                __bfloat16_as_ushort(__float2bfloat16_rn(xv[j] * in * nv[j]));
++        __syncthreads();   // brow and part are reused by the next row
++    }
++}
++
++// Fused all-reduce + ffn_end (glue.cu's ffn_end_kernel, one kernel): 1024 threads, a block per up to
++// `rows / kFusedBlocks` rows.  `next_w` null (the last layer's rank 1) skips the pack into `act`/`xn`.
++template <int kThreads>
++__global__ void __launch_bounds__(kThreads)
++tp_allreduce_f32_ffn_end_fused_kernel(const float* in_local, float* x,
++                                      const float* __restrict__ n_post, float eps_post,
++                                      const float* __restrict__ next_w, float eps,
++                                      uint16_t* __restrict__ act, float* __restrict__ xn,
++                                      int rows, int width, int rank,
++                                      float* __restrict__ my_recv_base, float* __restrict__ peer_recv_base,
++                                      int stride, uint64_t* my_epoch, uint64_t* my_sig, uint64_t* peer_sig,
++                                      uint32_t* arrive_cnt, uint64_t* local_ready,
++                                      const uint32_t* abort_flag, uint32_t* timeout_flag) {
++    pdl_wait();
++    __shared__ uint64_t s_ep;
++    const int tid = threadIdx.x;
++    const int gtid = blockIdx.x * kThreads + tid;
++    const int gstride = gridDim.x * kThreads;
++    if (tid == 0) s_ep = *reinterpret_cast<const volatile uint64_t*>(my_epoch) + 1;
++    __syncthreads();
++    const uint64_t ep = s_ep;
++    const int slot = static_cast<int>(ep & (TpSync::kSlots - 1));
++
++    const int n_vec = (rows * width) >> 2;
++    const float4* in_v = reinterpret_cast<const float4*>(in_local);
++    float4* peer_v = reinterpret_cast<float4*>(peer_recv_base + (size_t) slot * (size_t) stride);
++    for (int i = gtid; i < n_vec; i += gstride) st_wt_v4_f32(peer_v + i, in_v[i]);
++
++    const int n = (width - tid + kThreads - 1) / kThreads;
++    float pv[kFusedEndHeld], nw[kFusedEndHeld];
++#pragma unroll
++    for (int j = 0; j < kFusedEndHeld; ++j) {
++        pv[j] = j < n ? n_post[tid + j * kThreads] : 0.f;
++        nw[j] = j < n && next_w ? next_w[tid + j * kThreads] : 0.f;
++    }
++
++    __syncthreads();
++    bool ok = true;
++    if (tid == 0) {
++        if (last_arrival(arrive_cnt, gridDim.x)) {
++            *my_epoch = ep;
++            st_release_sys_u64(peer_sig, ep);
++            ok = spin_wait_sig(my_sig, ep, abort_flag, timeout_flag);
++            if (ok) st_release_gpu_u64(local_ready, ep);
++        } else {
++            ok = spin_wait_gpu_sig(local_ready, ep, abort_flag, timeout_flag);
++            if (ok) (void) ld_acquire_sys_u64(my_sig);
++        }
++    }
++    const bool failed = __syncthreads_or(!ok);
++    pdl_launch_dependents();
++    if (failed) return;
++
++    const float* myv = my_recv_base + (size_t) slot * (size_t) stride;
++    for (int r = blockIdx.x; r < rows; r += gridDim.x) {
++        const size_t off = (size_t) r * width;
++        float mv[kFusedEndHeld], xv[kFusedEndHeld];
++#pragma unroll
++        for (int j = 0; j < kFusedEndHeld; ++j)
++            if (j < n) {
++                const int col = tid + j * kThreads;
++                const float a = in_local[off + col];
++                const float b = __ldcg(myv + off + col);
++                mv[j] = rank == 0 ? a + b : b + a;
++                xv[j] = x[off + col];
++            }
++        float ss = 0.f;
++#pragma unroll
++        for (int j = 0; j < kFusedEndHeld; ++j)
++            if (j < n) ss += mv[j] * mv[j];
++        const float ip = 1.0f / sqrtf(tp_block_sum<kThreads>(ss) / (float) width + eps_post);
++        ss = 0.f;
++#pragma unroll
++        for (int j = 0; j < kFusedEndHeld; ++j)
++            if (j < n) {
++                const int col = tid + j * kThreads;
++                const float v = xv[j] + mv[j] * ip * pv[j];
++                xv[j] = v;
++                x[off + col] = v;
++                ss += v * v;
++            }
++        if (next_w) {
++            const float in = 1.0f / sqrtf(tp_block_sum<kThreads>(ss) / (float) width + eps);
++#pragma unroll
++            for (int j = 0; j < kFusedEndHeld; ++j)
++                if (j < n) {
++                    const int col = tid + j * kThreads;
++                    const float v = xv[j] * in * nw[j];
++                    if (act) act[off + col] = bf16_from_f32(v);
++                    if (xn) xn[off + col] = v;
++                }
++        }
++        __syncthreads();   // block_sum's shared part is reused by the next row
++    }
++}
++
++
++
+ struct TpDmaBarrier {
+     // Separate cache lines per rank avoid false sharing between the two host threads across the three rendezvous
+     // (`sent`, `posted`, `summed`) of each sliced prompt all-reduce epoch.
+@@ -714,6 +967,33 @@ void tp_allreduce_f32(const float* in_local, float* out, int n_elems, const TpSy
+     }
+ }
+ 
++// The fused decode all-reduce + epilogue pair for the STQ tensor branch (see the kernels above).  `rows` > 0, every
++// row `width` floats wide (a multiple of 4, at most 8192); `rows * width` must fit the inbox (one piece, no slicing):
++// the caller checks.  The sums stay in registers, so `out` is not written and the caller's all-reduce output buffers
++// are untouched.  Same protocol and sync as tp_allreduce_f32.
++void tp_allreduce_f32_add_norm_fused(const float* in_local, float* x, const float* w, float eps, const float* w_next,
++                                     float eps_next, void* act, int rows, int width, const TpSync& sync, void* stream) {
++    if (rows <= 0) return;
++    launch_pdl(tp_allreduce_f32_add_norm_fused_kernel<512>, dim3(std::min(rows, kFusedBlocks)), dim3(512), 0,
++               static_cast<cudaStream_t>(stream),
++               in_local, x, w, eps, w_next, eps_next, static_cast<uint16_t*>(act), rows, width, sync.rank,
++               sync.my_recv_f32, sync.peer_recv_f32, sync.max_f32_elems,
++               sync.my_epoch, sync.my_sig, sync.peer_sig, sync.arrive_cnt, sync.local_ready,
++               sync.d_abort, sync.d_timeout);
++}
++
++void tp_allreduce_f32_ffn_end_fused(const float* in_local, float* x, const float* n_post, float eps_post,
++                                    const float* next_w, float eps, void* act, float* xn, int rows, int width,
++                                    const TpSync& sync, void* stream) {
++    if (rows <= 0) return;
++    launch_pdl(tp_allreduce_f32_ffn_end_fused_kernel<1024>, dim3(std::min(rows, kFusedBlocks)), dim3(1024), 0,
++               static_cast<cudaStream_t>(stream),
++               in_local, x, n_post, eps_post, next_w, eps, static_cast<uint16_t*>(act), xn, rows, width, sync.rank,
++               sync.my_recv_f32, sync.peer_recv_f32, sync.max_f32_elems,
++               sync.my_epoch, sync.my_sig, sync.peer_sig, sync.arrive_cnt, sync.local_ready,
++               sync.d_abort, sync.d_timeout);
++}
++
+ void tp_allmax_f32(float* buf, int n_elems, const TpSync& sync, void* stream) {
+     if (n_elems <= 0) return;
+     if (n_elems > kTpAllmaxMax || n_elems > sync.max_f32_elems || sync.my_recv_f32 == nullptr) {
+diff --git a/src/models/museglimmer/tensor_forward.cpp b/src/models/museglimmer/tensor_forward.cpp
+index d8515db..964e5de 100644
+--- a/src/models/museglimmer/tensor_forward.cpp
++++ b/src/models/museglimmer/tensor_forward.cpp
+@@ -464,21 +464,40 @@ void Session::tensor_layer(int l, int rank, int rows, bool tree) {
+         a.stq_T = rows;
+         attn_rows(a, qd_l, rows, st);
+         stq_dense_gemm_prepped(dense_of(w.stq_o), x.tmp, E, rows, x.stq, st);
++        // [stq] rows >= 3: the fused all-reduce + add_norm + pack (kernels/cuda/tp_allreduce.cu, a fixed small grid:
++        // the protocol's arrival barrier needs every block resident).  rows <= 2 keeps the split kernels (the 1-block
++        // all-reduce and its PDL timing are specific to them); over the inbox keeps the sliced all-reduce's logic.
+         const int64_t rne = (int64_t) rows * E;
+-        basalt::kernels::tp_allreduce_f32(x.tmp, x.tmp, (int) rne, ts.stq_sync[rank], st);
+-        add_norm_pack(x.x, x.tmp, w.post_attn, g_.post_eps, w.ffn_norm, g_.rms_eps, x.act, rows, E, st);
++        const bool fused_ok = rows >= 3 && rne <= (int64_t) ts.stq_sync[rank].max_f32_elems && E <= 8192 && (E & 3) == 0;
++        if (fused_ok) {
++            basalt::kernels::tp_allreduce_f32_add_norm_fused(x.tmp, x.x, w.post_attn, g_.post_eps, w.ffn_norm,
++                                                             g_.rms_eps, x.act, rows, E, ts.stq_sync[rank], st);
++        } else {
++            basalt::kernels::tp_allreduce_f32(x.tmp, x.tmp, (int) rne, ts.stq_sync[rank], st);
++            add_norm_pack(x.x, x.tmp, w.post_attn, g_.post_eps, w.ffn_norm, g_.rms_eps, x.act, rows, E, st);
++        }
+         stq_dense_mlp(dense_of(w.stq_gate), dense_of(w.stq_up), dense_of(w.stq_down), x.act, true, x.mlp, E, rows, x.stq, st);
+-        basalt::kernels::tp_allreduce_f32(x.mlp, x.mlp, (int) rne, ts.stq_sync[rank], st);
+-        FfnEnd fe;
+-        fe.x = x.x, fe.mlp = x.mlp, fe.n_post = w.post_ffw, fe.eps_post = g_.post_eps, fe.eps = g_.rms_eps;
+-        if (l + 1 < g_.n_layers) {
+-            fe.next_w = m_.layer(l + 1, rank).attn_norm;
+-            fe.act = x.act;
+-        } else if (rank == 0) {
+-            fe.next_w = m_.output_norm();
+-            fe.xn = x.xn;
++        // [stq] the fused all-reduce + ffn_end (rows <= 2 or over the inbox: the split kernels, as above)
++        if (fused_ok) {
++            const float* fe_next_w = l + 1 < g_.n_layers ? m_.layer(l + 1, rank).attn_norm
++                                                         : (rank == 0 ? m_.output_norm() : nullptr);
++            void* fe_act = l + 1 < g_.n_layers ? (void*) x.act : nullptr;
++            float* fe_xn = (l + 1 == g_.n_layers && rank == 0) ? x.xn : nullptr;
++            basalt::kernels::tp_allreduce_f32_ffn_end_fused(x.mlp, x.x, w.post_ffw, g_.post_eps, fe_next_w,
++                                                            g_.rms_eps, fe_act, fe_xn, rows, E, ts.stq_sync[rank], st);
++        } else {
++            basalt::kernels::tp_allreduce_f32(x.mlp, x.mlp, (int) rne, ts.stq_sync[rank], st);
++            FfnEnd fe;
++            fe.x = x.x, fe.mlp = x.mlp, fe.n_post = w.post_ffw, fe.eps_post = g_.post_eps, fe.eps = g_.rms_eps;
++            if (l + 1 < g_.n_layers) {
++                fe.next_w = m_.layer(l + 1, rank).attn_norm;
++                fe.act = x.act;
++            } else if (rank == 0) {
++                fe.next_w = m_.output_norm();
++                fe.xn = x.xn;
++            }
++            ffn_end(fe, rows, E, st);
+         }
+-        ffn_end(fe, rows, E, st);
+         for (int j = 0; rank == 0 && j < kTaps; ++j)
+             if (kTapLayers[j] == l) drafter_tap(j, x.x, rows);
+         return;

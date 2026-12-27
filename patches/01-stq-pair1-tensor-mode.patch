@@ -1,0 +1,779 @@
+diff --git a/src/models/museglimmer/model.cpp b/src/models/museglimmer/model.cpp
+index 8e68d16..3932a88 100644
+--- a/src/models/museglimmer/model.cpp
++++ b/src/models/museglimmer/model.cpp
+@@ -419,7 +419,7 @@ model::Result MuseGlimmerModel::plan(const model::LoadRequest& req, core::LoadPl
+         }
+     }
+     if (pack_.has_stq) {
+-        for (int c = 0; c < cut_.cards(); ++c) {
++        for (int c = 0; c < cards(); ++c) {
+             const core::OnDevice on(device_of(c));
+             stq_dense_prepare_device();
+         }
+diff --git a/src/models/museglimmer/model.hpp b/src/models/museglimmer/model.hpp
+index 8a5acb8..cfd17ee 100644
+--- a/src/models/museglimmer/model.hpp
++++ b/src/models/museglimmer/model.hpp
+@@ -334,6 +334,13 @@ private:
+     /// A matrix's halves by K: to[card][half] takes a half onto a card (null: that card goes without it).
+     bool mat_k_shard(const std::string& name, int64_t rows, int64_t K, core::LoadPlan& reads, int file,
+                      std::vector<uint8_t>& host_tmp, std::vector<uint8_t>& host_shard, Mat* const (&to)[2][2], std::string& err);
++    /// STQ_PAIR1 row shards: the concatenated bands of `slices` (128-row aligned) into one matrix on load_dev_.
++    bool stq_row_slices(const std::string& name, int64_t full_rows, int64_t K,
++                        const std::vector<std::pair<int64_t, int64_t>>& slices, core::LoadPlan& reads, int file, StqMat& m,
++                        std::string& err);
++    /// STQ_PAIR1 K halves (each 128-column aligned): half r onto card r (`to[r]`).
++    bool stq_k_shard(const std::string& name, int64_t rows, int64_t K, core::LoadPlan& reads, int file,
++                     std::vector<uint8_t>& host_tmp, StqMat* const (&to)[2], std::string& err);
+     bool tensor_load_layer(int l, core::LoadPlan& reads, int file, std::vector<uint8_t>& host_tmp,
+                            std::vector<uint8_t>& host_shard, std::string& err);
+     model::Result tensor_fit(int64_t want, uint64_t vision_extra, uint64_t vision_modules);
+diff --git a/src/models/museglimmer/prompt.cpp b/src/models/museglimmer/prompt.cpp
+index 7e28988..8892850 100644
+--- a/src/models/museglimmer/prompt.cpp
++++ b/src/models/museglimmer/prompt.cpp
+@@ -574,6 +574,88 @@ void PromptPath::forward(int l0, int l1, int rows, int64_t pos0, const int32_t*
+     }
+ }
+ 
++// [stq] [tensor] one card's half of an STQ_PAIR1 prompt chunk. Every product runs on this card's shard: qgkv rows
++// (16 Q + 16 gate + 1 K + 1 V), attention on 16 heads / 1 KV head over this card's caches, o K half (the heads' 2048
++// columns), gate/up row halves (F/2 channels, the same interval as down's K half) and down K half. The two partial
++// sums ([rows][E] FP32) cross through tp_allreduce_f32 on `sync[rank]`; every other buffer (x_, tmp_, qg_, mlp_, att_)
++// keeps the full single-card layout, and the gate/up SwiGLU output is sliced to fit the idle qg_ plane.
++void PromptPath::forward_stq_tp(int rank, int rows, int64_t pos0, const int32_t* pos, const std::vector<SegKv>& caches,
++                                cudaStream_t st, const basalt::kernels::TpSync* sync,
++                                const basalt::kernels::StqPromptScratch& sc, bool taps) {
++    basalt::kernels::StqPromptScratch lsc = sc;
++    lsc.spare = nullptr;
++    lsc.spare_bytes = 0;
++    const MuseGlimmerModel& m = *m_;
++    const Geometry& g = m.geo();
++    const int E = g.n_embd;
++    const int64_t qd_full = (int64_t) g.n_head * g.hd;
++    const int64_t qd = (int64_t) (g.n_head / 2) * g.hd;
++    const int64_t kd = (int64_t) (g.n_kv / 2) * g.hd;
++    const int64_t QG = 2 * qd + 2 * kd;
++    const int64_t F_l = g.n_ff / 2;
++    const int n_layers = g.n_layers;
++    // 12-bit packed partial sum (25/16 bytes per element), pipelined over slices; `att_` is dead after attention and
++    // doubles as the BF16 sum destination before converting back to FP32 in `mlp_`.
++    const auto packed_sum = [&]() {
++        const basalt::kernels::TpSliced p = basalt::kernels::tp_packed_begin(
++            mlp_, reinterpret_cast<uint16_t*>(att_), rows, E, sync[rank], st);
++        for (int s = 0; s < p.slices; ++s) {
++            int r0 = 0, nr = 0;
++            basalt::kernels::tp_sliced_rows(p, s, r0, nr);
++            const uint16_t* sum = basalt::kernels::tp_packed_slice(p, s, sync[rank], st);
++            basalt::kernels::to_f32(sum, mlp_ + (size_t) r0 * E, (int64_t) nr * E, st);
++        }
++        basalt::kernels::tp_packed_end(p, sync[rank], st);
++    };
++    if (rows <= 0 || n_layers <= 0) return;
++    stq_rms_norm_f32(x_, m.layer(0, rank).attn_norm, g.rms_eps, rows, E, tmp_, st);
++    // The gate/up SwiGLU output (h) lives at qp_ (dead after attention) in row slices sized so that it never reaches
++    // hi_down inside the STQ scratch pool; the down product reads h at qp_ and writes its hi_down prep beyond it.
++    const int64_t max_e = std::max<int64_t>(E, qd_full);
++    const int64_t h_room = ((2 * (int64_t) cap() * max_e * 2) + 255) & ~(int64_t) 255;
++    const int64_t h_rows_max = std::max<int64_t>(1, h_room / (F_l * 4));
++    const int slice = (int) std::min<int64_t>(rows, h_rows_max);
++    for (int l = 0; l < n_layers; ++l) {
++        const LayerWeights& w = m.layer(l, rank);
++        const LayerShape& s = w.sh;
++        stq_prompt_gemm(dense_of(w.stq_qgkv), tmp_, false, qg_, QG, rows, lsc, st);
++        Prep p;
++        p.q = qg_, p.k = qg_ + 2 * qd, p.v = qg_ + 2 * qd + kd, p.ldq = p.ldk = p.ldv = QG, p.pos = pos;
++        p.q_scale = g.q_scale / std::sqrt((float) g.hd), p.rope = w.rope, p.eps = g.rms_eps;
++        p.sh = s;
++        p.kv_type = m.layer_kv_type(l);
++        p.q_out = qp_;
++        p.kv.c[0] = caches[(size_t) l];
++        attn_prep(p, rows, st);
++        AttnPrompt a;
++        a.q = qp_, a.pos0 = pos0, a.gate = qg_ + qd, a.ld_gate = QG, a.sh = s, a.kv_type = m.layer_kv_type(l);
++        a.kv = caches[(size_t) l];
++        a.out = att_;
++        attn_prompt(a, rows, st);
++        // attention output: this card's K half (2048) of the o input -> partial [rows][E] in mlp_ -> all-reduce -> norm
++        stq_prompt_gemm(dense_of(w.stq_o), att_, false, mlp_, E, rows, lsc, st);
++        packed_sum();
++        add_norm(x_, mlp_, w.post_attn, g.post_eps, rows, E, st);
++        // MLP: ffn norm -> gate/up row halves + SwiGLU in row slices (h in the idle qg_ plane) -> down K half
++        stq_rms_norm_f32(x_, w.ffn_norm, g.rms_eps, rows, E, tmp_, st);
++        float* const h = qp_;
++        for (int t0 = 0; t0 < rows; t0 += slice) {
++            const int nr = std::min(slice, rows - t0);
++            basalt::kernels::stq_prompt_swiglu(dense_of(w.stq_gate), dense_of(w.stq_up), tmp_ + (size_t) t0 * E, false, h, nullptr, nr, lsc, st);
++            stq_prompt_gemm(dense_of(w.stq_down), h, false, mlp_ + (size_t) t0 * E, E, nr, lsc, st);
++        }
++        packed_sum();
++        FfnEnd fe;
++        fe.x = x_, fe.mlp = mlp_, fe.n_post = w.post_ffw, fe.eps_post = g.post_eps, fe.eps = g.rms_eps;
++        if (l + 1 < n_layers) fe.next_w = m.layer(l + 1, rank).attn_norm, fe.xn = tmp_;
++        ffn_end(fe, rows, E, st);
++        if (taps) {
++            for (int j = 0; j < kTaps; ++j)
++                if (kTapLayers[j] == l) drafter_tap(j, x_, rows, st);
++        }
++    }
++}
++
+ const int32_t* PromptPath::tensor_embed(const int32_t* tokens, int rows, int64_t pos0, cudaStream_t st) {
+     const MuseGlimmerModel& m = *m_;
+     const Geometry& g = m.geo();
+diff --git a/src/models/museglimmer/prompt.hpp b/src/models/museglimmer/prompt.hpp
+index b2f5dc1..db5541d 100644
+--- a/src/models/museglimmer/prompt.hpp
++++ b/src/models/museglimmer/prompt.hpp
+@@ -10,6 +10,7 @@
+ #pragma once
+ 
+ #include "basalt/kernels/stq_dense.hpp"
++#include "basalt/kernels/tp_allreduce.hpp"
+ #include "basalt/models/museglimmer/kernels.hpp"
+ #include "models/museglimmer/split_blas.hpp"
+ 
+@@ -85,6 +86,10 @@ public:
+     /// (an STQ layer's and an 8-bit pack's: xn_rows(), the normed fp32 rows, in place of both).
+     void forward(int l0, int l1, int rows, int64_t pos0, const int32_t* pos, const std::vector<SegKv>& caches, cudaStream_t st,
+                  bool paced, int adapter = -1);
++    // [stq] [tensor] one card's half of an STQ_PAIR1 prompt chunk: qgkv row shard, this card's 16 heads / 1 KV head,
++    // attention output K half and down K half (each partial [rows][E] FP32 crossing via `sync[rank]`), 16-channel MLP.
++    void forward_stq_tp(int rank, int rows, int64_t pos0, const int32_t* pos, const std::vector<SegKv>& caches, cudaStream_t st,
++                        const basalt::kernels::TpSync* sync, const basalt::kernels::StqPromptScratch& sc, bool taps);
+     float* x_rows() const { return x_; }       ///< the residual rows [chunk][E] (fp32)
+     float* xn_rows() const { return tmp_; }    ///< the next STQ or 8-bit layer's normed input rows [chunk][E] (fp32)
+     void* a4_rows() const { return a4_; }      ///< a product's input rows as NVFP4 (fp4_dense::act_bytes(rows, cols))
+diff --git a/src/models/museglimmer/session_internal.hpp b/src/models/museglimmer/session_internal.hpp
+index 28b816f..deaab8c 100644
+--- a/src/models/museglimmer/session_internal.hpp
++++ b/src/models/museglimmer/session_internal.hpp
+@@ -340,6 +340,7 @@ private:
+     void tensor_draft_head(const void* packed, int rows, float* logits, cudaStream_t s);
+     bool tensor_window(int rows, int head, float* logits, uint64_t shape, std::string& err, bool tree = false);
+     void tensor_prompt(const int32_t* tokens, const float* rows, int n, int64_t pos0, int lane = 0);
++    void tensor_prompt_stq(const int32_t* tokens, const float* rows, int n, int64_t pos0);
+     int tensor_read(const model::PrefillRequest& r, int t0);
+     // batch_draft.cpp: draft_begin of ss[0..count) (sessions of this model), as passes of as many blocks as the main
+     // scratch's rows hold
+diff --git a/src/models/museglimmer/tensor.cpp b/src/models/museglimmer/tensor.cpp
+index b0d4c10..3bd598d 100644
+--- a/src/models/museglimmer/tensor.cpp
++++ b/src/models/museglimmer/tensor.cpp
+@@ -16,6 +16,7 @@
+ #include "basalt/core/on_device.hpp"
+ #include "basalt/core/start_refusal.hpp"
+ #include "basalt/core/vmm.hpp"
++#include "basalt/kernels/cpu/exl3_cpu.hpp"
+ #include "basalt/kernels/logprobs.hpp"
+ #include "basalt/kernels/nvfp4_planes.hpp"
+ #include "basalt/kernels/window_gemm.hpp"
+@@ -67,16 +68,28 @@ uint64_t draft_head_bytes1(const Geometry& g, int rows) {
+            core::cuda_malloc_bytes(R * chunks * (uint64_t) kernels::logprob_part_floats(g.draft.top_k) * 4);
+ }
+ 
+-bool tensor_fits(const Geometry& g, std::string& err) {
++bool tensor_fits(const Geometry& g, bool has_stq, std::string& err) {
+     namespace nvfp4p = basalt::kernels::nvfp4p;
+     if (g.n_head % 2 != 0 || g.n_kv % 2 != 0 || g.n_ff % 2 != 0) {
+         err = "gpu-mode tensor: heads and feed-forward width must divide by 2";
+         return false;
+     }
+     const int64_t E = g.n_embd;
++    const int64_t qd_full = (int64_t) g.n_head * g.hd;
++    const int64_t kd_full = (int64_t) g.n_kv * g.hd;
+     const int64_t qd = (int64_t) (g.n_head / 2) * g.hd;
+     const int64_t kd = (int64_t) (g.n_kv / 2) * g.hd;
+     const int64_t ff = g.n_ff / 2;
++    if (has_stq) {
++        // STQ_PAIR1 shards: every row/K shard is a multiple of 128; the K halves of attn_output and down (K = qd, n_ff)
++        // are whole 128-column blocks; the fused attention epilogue needs kd >= 128.
++        if (E % 128 != 0 || E > 8192 || qd % 128 != 0 || kd % 128 != 0 || ff % 128 != 0 || (2 * qd + 2 * kd) % 128 != 0 ||
++            qd_full % 256 != 0 || g.n_ff % 256 != 0) {
++            err = "gpu-mode tensor: STQ-Trellis shards do not align to 128-row/column tiles";
++            return false;
++        }
++        return true;
++    }
+     if (E % 8 != 0 || E > 8192 || qd % 128 != 0 || kd % 128 != 0 || !nvfp4p::fits(2 * qd + 2 * kd, E) ||
+         !nvfp4p::fits(E, qd) || !nvfp4p::fits(ff, E) || !nvfp4p::fits(E, ff)) {
+         err = "gpu-mode tensor: sharded projections do not align to NVFP4 tile boundaries";
+@@ -91,10 +104,6 @@ bool tensor_fits(const Geometry& g, std::string& err) {
+ }
+ 
+ bool MuseGlimmerModel::tensor_open(const model::GpuCards& cards, std::string& err) {
+-    if (pack_.has_stq) {
+-        err = "gpu-mode tensor: STQ-Trellis packs run on one card or split mode";
+-        return false;
+-    }
+     if (pack_.mx8) {
+         err = "gpu-mode tensor: 8-bit (MXFP8) packs run on one card or split mode";
+         return false;
+@@ -107,7 +116,7 @@ bool MuseGlimmerModel::tensor_open(const model::GpuCards& cards, std::string& er
+         err = "gpu-mode tensor: requires 2 GPUs";
+         return false;
+     }
+-    if (!tensor_fits(pack_.geo, err)) return false;
++    if (!tensor_fits(pack_.geo, pack_.has_stq, err)) return false;
+     tensor_ = pack_.geo.tensor = true;
+     tensor_devs_ = {cards.cards[0].device, cards.cards[1].device};
+     kernels::wgemm::plan_device(tensor_devs_[0]);
+@@ -242,6 +251,148 @@ bool MuseGlimmerModel::mat_k_shard(const std::string& name, int64_t rows, int64_
+     return true;
+ }
+ 
++// [stq] STQ_PAIR1 row slices: the bands of the 128-row aligned `slices` concatenated into one matrix on load_dev_.
++// The blob is trellis[rows/32][K/16][rate_n] uint32 (one 32-row band is K/16*rate_n words), suh[K] fp16, svh[rows] fp16.
++bool MuseGlimmerModel::stq_row_slices(const std::string& name, int64_t full_rows, int64_t K,
++                                      const std::vector<std::pair<int64_t, int64_t>>& slices, core::LoadPlan& reads, int file,
++                                      StqMat& m, std::string& err) {
++    (void) reads;
++    (void) file;
++    const TensorRef* t = pack_.find(name + ".weight");
++    int rate_n = 0;
++    if (!t || !stq_pair_type(t->type, rate_n) || t->section != "stq" || t->shape.size() != 2 ||
++        (int64_t) t->shape[0] != K || (int64_t) t->shape[1] != full_rows ||
++        t->bytes != stq_pair_blob_bytes(full_rows, K, rate_n)) {
++        err = name + ".weight" +
++              (t ? " is not an STQ_PAIR1 tensor [" + std::to_string(full_rows) + "][" + std::to_string(K) + "]" : " is missing");
++        return false;
++    }
++    if (K % 128 != 0 || full_rows % 32 != 0) {
++        err = name + ".weight: STQ shape not tile aligned";
++        return false;
++    }
++    int64_t dst_rows = 0;
++    for (const auto& [r0, n] : slices) {
++        if (r0 < 0 || n <= 0 || r0 + n > full_rows || r0 % 128 != 0 || n % 128 != 0) {
++            err = name + ".weight: unaligned STQ row shard";
++            return false;
++        }
++        dst_rows += n;
++    }
++    const int window = basalt::kernels::cpu::stq_pair_window(t->type);
++    const uint64_t band_bytes = (uint64_t) (K / 16) * (uint64_t) rate_n * 4u;
++    const uint64_t full_trellis = (uint64_t) full_rows * (uint64_t) K * (uint64_t) rate_n / 128u;
++    const uint64_t dst_trellis = (uint64_t) dst_rows * (uint64_t) K * (uint64_t) rate_n / 128u;
++    const uint64_t shard_bytes = stq_pair_blob_bytes(dst_rows, K, rate_n);
++    std::vector<uint8_t> host(shard_bytes);
++    uint64_t dst_band = 0;
++    for (const auto& [r0, n] : slices) {
++        const uint64_t src = t->offset + (uint64_t) (r0 / 32) * band_bytes;
++        const uint64_t bytes = (uint64_t) (n / 32) * band_bytes;
++        if (!platform::pread_all(fd_, host.data() + dst_band * band_bytes, bytes, src)) {
++            err = "cannot read " + name + ".weight";
++            return false;
++        }
++        dst_band += (uint64_t) (n / 32);
++    }
++    if (!platform::pread_all(fd_, host.data() + dst_trellis, (uint64_t) K * 2, t->offset + full_trellis)) {
++        err = "cannot read " + name + ".weight";
++        return false;
++    }
++    uint64_t dst_r = 0;
++    for (const auto& [r0, n] : slices) {
++        if (!platform::pread_all(fd_, host.data() + dst_trellis + (uint64_t) K * 2 + dst_r * 2, (uint64_t) n * 2,
++                                 t->offset + full_trellis + (uint64_t) K * 2 + (uint64_t) r0 * 2)) {
++            err = "cannot read " + name + ".weight";
++            return false;
++        }
++        dst_r += (uint64_t) n;
++    }
++    void* p = device_buf(shard_bytes);
++    if (!p) {
++        err = "out of device memory loading " + name;
++        return false;
++    }
++    {
++        const core::OnDevice on(load_dev_);
++        if (core::device_copy(p, host.data(), shard_bytes, cudaMemcpyHostToDevice) != cudaSuccess) {
++            err = "device copy failed loading " + name;
++            return false;
++        }
++    }
++    m.blob = static_cast<const uint8_t*>(p);
++    m.rows = dst_rows;
++    m.K = K;
++    m.rate_n = rate_n;
++    m.window = window;
++    m.bytes = shard_bytes;
++    weight_bytes_ += shard_bytes;
++    return true;
++}
++
++// [stq] STQ_PAIR1 K halves: half r onto card r (each band's K/16-tile range copied; suh sliced; svh shared).
++bool MuseGlimmerModel::stq_k_shard(const std::string& name, int64_t rows, int64_t K, core::LoadPlan& reads, int file,
++                                   std::vector<uint8_t>& host_tmp, StqMat* const (&to)[2], std::string& err) {
++    (void) reads;
++    (void) file;
++    const TensorRef* t = pack_.find(name + ".weight");
++    int rate_n = 0;
++    if (!t || !stq_pair_type(t->type, rate_n) || t->section != "stq" || t->shape.size() != 2 ||
++        (int64_t) t->shape[0] != K || (int64_t) t->shape[1] != rows ||
++        t->bytes != stq_pair_blob_bytes(rows, K, rate_n)) {
++        err = name + ".weight" + (t ? " is not an STQ_PAIR1 tensor" : " is missing");
++        return false;
++    }
++    const int64_t kh = K / 2;
++    if (K % 256 != 0 || kh % 128 != 0 || rows % 32 != 0) {
++        err = name + ".weight: unaligned STQ K shard";
++        return false;
++    }
++    const int window = basalt::kernels::cpu::stq_pair_window(t->type);
++    host_tmp.resize(t->bytes);
++    if (!platform::pread_all(fd_, host_tmp.data(), t->bytes, t->offset)) {
++        err = "cannot read " + name + ".weight";
++        return false;
++    }
++    const uint64_t band_full = (uint64_t) (K / 16) * (uint64_t) rate_n * 4u;
++    const uint64_t band_half = (uint64_t) (kh / 16) * (uint64_t) rate_n * 4u;
++    const uint64_t full_trellis = (uint64_t) rows * (uint64_t) K * (uint64_t) rate_n / 128u;
++    const uint64_t half_trellis = (uint64_t) rows * (uint64_t) kh * (uint64_t) rate_n / 128u;
++    const uint64_t shard_bytes = stq_pair_blob_bytes(rows, kh, rate_n);
++    std::vector<uint8_t> host_shard(shard_bytes);
++    for (int half = 0; half < 2; ++half) {
++        uint8_t* const dst = host_shard.data();
++        const uint8_t* const src = host_tmp.data();
++        for (int64_t b = 0; b < rows / 32; ++b)
++            std::memcpy(dst + (uint64_t) b * band_half, src + (uint64_t) b * band_full + (uint64_t) half * band_half, band_half);
++        std::memcpy(dst + half_trellis, src + full_trellis + (uint64_t) half * (uint64_t) kh * 2, (uint64_t) kh * 2);
++        std::memcpy(dst + half_trellis + (uint64_t) kh * 2, src + full_trellis + (uint64_t) K * 2, (uint64_t) rows * 2);
++        StqMat* const m = to[half];
++        if (!m) continue;
++        load_dev_ = device_of(half);
++        void* p = device_buf(shard_bytes);
++        if (!p) {
++            err = "out of device memory loading " + name;
++            return false;
++        }
++        {
++            const core::OnDevice on(load_dev_);
++            if (core::device_copy(p, host_shard.data(), shard_bytes, cudaMemcpyHostToDevice) != cudaSuccess) {
++                err = "device copy failed loading " + name;
++                return false;
++            }
++        }
++        m->blob = static_cast<const uint8_t*>(p);
++        m->rows = rows;
++        m->K = kh;
++        m->rate_n = rate_n;
++        m->window = window;
++        m->bytes = shard_bytes;
++        weight_bytes_ += shard_bytes;
++    }
++    return true;
++}
++
+ bool MuseGlimmerModel::tensor_load_layer(int l, core::LoadPlan& reads, int file, std::vector<uint8_t>& host_tmp,
+                                          std::vector<uint8_t>& host_shard, std::string& err) {
+     const Geometry& g = pack_.geo;
+@@ -258,25 +409,50 @@ bool MuseGlimmerModel::tensor_load_layer(int l, core::LoadPlan& reads, int file,
+         w[rank]->sh.n_head = g.n_head / 2;
+         w[rank]->sh.n_kv = g.n_kv / 2;
+         w[rank]->rope = w[rank]->sh.window > 0 ? rope_swa_[(size_t) rank] : rope_full_;
+-        load_dev_ = device_of(rank);
+-        const std::vector<std::pair<int64_t, int64_t>> qgkv_slices = {
+-            {(int64_t) rank * qh, qh},
+-            {qd + (int64_t) rank * qh, qh},
+-            {2 * qd + (int64_t) rank * kh, kh},
+-            {2 * qd + kd + (int64_t) rank * kh, kh},
+-        };
+-        const std::vector<std::pair<int64_t, int64_t>> ffn_slice = {{(int64_t) rank * ffh, ffh}};
+-        if (!mat_row_slices(b + "attn_qgkv", 2 * qd + 2 * kd, E, qgkv_slices, reads, file, w[rank]->qgkv, err) ||
+-            !mat_row_slices(b + "ffn_gate", g.n_ff, E, ffn_slice, reads, file, w[rank]->gate, err) ||
+-            !mat_row_slices(b + "ffn_up", g.n_ff, E, ffn_slice, reads, file, w[rank]->up, err))
++    }
++    if (pack_.has_stq) {   // [stq] STQ_PAIR1 dense layer: qgkv row shards (4 segments), gate/up rows, o/down K halves
++        for (int rank = 0; rank < kTensorCards; ++rank) {
++            load_dev_ = device_of(rank);
++            const std::vector<std::pair<int64_t, int64_t>> qgkv_slices = {
++                {(int64_t) rank * qh, qh},
++                {qd + (int64_t) rank * qh, qh},
++                {2 * qd + (int64_t) rank * kh, kh},
++                {2 * qd + kd + (int64_t) rank * kh, kh},
++            };
++            const std::vector<std::pair<int64_t, int64_t>> ffn_slice = {{(int64_t) rank * ffh, ffh}};
++            if (!stq_row_slices(b + "attn_qgkv", 2 * qd + 2 * kd, E, qgkv_slices, reads, file, w[rank]->stq_qgkv, err) ||
++                !stq_row_slices(b + "ffn_gate", g.n_ff, E, ffn_slice, reads, file, w[rank]->stq_gate, err) ||
++                !stq_row_slices(b + "ffn_up", g.n_ff, E, ffn_slice, reads, file, w[rank]->stq_up, err))
++                return false;
++        }
++        StqMat* const o_to[2] = {&w[0]->stq_o, &w[1]->stq_o};
++        StqMat* const down_to[2] = {&w[0]->stq_down, &w[1]->stq_down};
++        if (!stq_k_shard(b + "attn_output", E, qd, reads, file, host_tmp, o_to, err) ||
++            !stq_k_shard(b + "ffn_down", E, g.n_ff, reads, file, host_tmp, down_to, err))
+             return false;
++        layer_bytes_.push_back(weight_bytes_ - before);
++    } else {
++        for (int rank = 0; rank < kTensorCards; ++rank) {
++            load_dev_ = device_of(rank);
++            const std::vector<std::pair<int64_t, int64_t>> qgkv_slices = {
++                {(int64_t) rank * qh, qh},
++                {qd + (int64_t) rank * qh, qh},
++                {2 * qd + (int64_t) rank * kh, kh},
++                {2 * qd + kd + (int64_t) rank * kh, kh},
++            };
++            const std::vector<std::pair<int64_t, int64_t>> ffn_slice = {{(int64_t) rank * ffh, ffh}};
++            if (!mat_row_slices(b + "attn_qgkv", 2 * qd + 2 * kd, E, qgkv_slices, reads, file, w[rank]->qgkv, err) ||
++                !mat_row_slices(b + "ffn_gate", g.n_ff, E, ffn_slice, reads, file, w[rank]->gate, err) ||
++                !mat_row_slices(b + "ffn_up", g.n_ff, E, ffn_slice, reads, file, w[rank]->up, err))
++                return false;
++        }
++        if (!mat_k_shard(b + "attn_output", E, qd, reads, file, host_tmp, host_shard,
++                         {{&w[0]->o_half[0], &w[0]->o_half[1]}, {&w[1]->o_half[0], &w[1]->o_half[1]}}, err) ||
++            !mat_k_shard(b + "ffn_down", E, g.n_ff, reads, file, host_tmp, host_shard, {{&w[0]->down, nullptr}, {nullptr, &w[1]->down}}, err))
++            return false;
++        for (int rank = 0; rank < kTensorCards; ++rank) w[rank]->o = w[rank]->o_half[rank];
++        layer_bytes_.push_back(weight_bytes_ - before);
+     }
+-    if (!mat_k_shard(b + "attn_output", E, qd, reads, file, host_tmp, host_shard,
+-                     {{&w[0]->o_half[0], &w[0]->o_half[1]}, {&w[1]->o_half[0], &w[1]->o_half[1]}}, err) ||
+-        !mat_k_shard(b + "ffn_down", E, g.n_ff, reads, file, host_tmp, host_shard, {{&w[0]->down, nullptr}, {nullptr, &w[1]->down}}, err))
+-        return false;
+-    for (int rank = 0; rank < kTensorCards; ++rank) w[rank]->o = w[rank]->o_half[rank];
+-    layer_bytes_.push_back(weight_bytes_ - before);
+ 
+     for (int rank = 0; rank < kTensorCards; ++rank) {
+         load_dev_ = device_of(rank);
+@@ -284,10 +460,16 @@ bool MuseGlimmerModel::tensor_load_layer(int l, core::LoadPlan& reads, int file,
+         if (!(w[rank]->attn_norm = norm(b + "attn_norm.weight", true, err)) ||
+             !(w[rank]->post_attn = norm(b + "post_attention_norm.weight", true, err)) ||
+             !(w[rank]->ffn_norm = norm(b + "ffn_norm.weight", true, err)) ||
+-            !(w[rank]->post_ffw = norm(b + "post_ffw_norm.weight", true, err)) ||
+-            !(w[rank]->in_gate_up = small_f32(b + "ffn_gate.input_scale", reads, file, err)) ||
+-            !(w[rank]->in_down = small_f32(b + "ffn_down.input_scale", reads, file, err)))
++            !(w[rank]->post_ffw = norm(b + "post_ffw_norm.weight", true, err)))
+             return false;
++        // STQ layers do not need the NVFP4 static input scales (loaded only when the pack has them).
++        const bool stq_gu = w[rank]->stq_gate.blob != nullptr && w[rank]->stq_up.blob != nullptr;
++        if (!stq_gu || pack_.find(b + "ffn_gate.input_scale")) {
++            if (!(w[rank]->in_gate_up = small_f32(b + "ffn_gate.input_scale", reads, file, err))) return false;
++        }
++        if (w[rank]->stq_down.blob == nullptr || pack_.find(b + "ffn_down.input_scale")) {
++            if (!(w[rank]->in_down = small_f32(b + "ffn_down.input_scale", reads, file, err))) return false;
++        }
+     }
+     return true;
+ }
+@@ -341,8 +523,8 @@ model::Result MuseGlimmerModel::tensor_fit(int64_t want, uint64_t vision_extra,
+     floor_shape_ = floor_shapes_[0];
+     ctx_ = want;
+     basalt::log::info("basalt museglimmer",
+-                      "weights: %.2f GiB of NVFP4 tensor-sharded across 2 cards; context %lld x %d sessions, %s KV",
+-                      (double) weight_bytes_ / (double) (1ull << 30), (long long) ctx_, n_sess, kv_name(kv_));
++                      "weights: %.2f GiB of %s tensor-sharded across 2 cards; context %lld x %d sessions, %s KV",
++                      (double) weight_bytes_ / (double) (1ull << 30), pack_.has_stq ? "STQ_PAIR1" : "NVFP4", (long long) ctx_, n_sess, kv_name(kv_));
+     return {};
+ }
+ 
+@@ -356,10 +538,6 @@ std::string MuseGlimmerModel::tensor_report(int card) const {
+ 
+ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t want, KvType kv, model::MemoryPlan& p) {
+     const Geometry& g = pack.geo;
+-    if (pack.has_stq) {
+-        p.why = "gpu-mode tensor: STQ-Trellis packs run on one card or split mode";
+-        return;
+-    }
+     if (pack.mx8) {
+         p.why = "gpu-mode tensor: 8-bit (MXFP8) packs run on one card or split mode";
+         return;
+@@ -369,7 +547,7 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
+         return;
+     }
+     std::string fit_err;
+-    if (!tensor_fits(g, fit_err)) {
++    if (!tensor_fits(g, pack.has_stq, fit_err)) {
+         p.why = fit_err;
+         return;
+     }
+@@ -402,7 +580,20 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
+             if (t.type == kTypeBF16) replicated_norm_w += core::cuda_malloc_bytes(t.bytes * 2);
+             else if (t.type == kTypeNvfp4Planes)   // the attention's output: both halves on each card
+                 sharded_layer_w += core::cuda_malloc_bytes(t.bytes / 2) * (name.ends_with(".attn_output.weight") ? 2 : 1);
+-            else replicated_norm_w += core::cuda_malloc_bytes(t.bytes);
++            else {
++                int rn = 0;
++                const int64_t qh = (int64_t) (g.n_head / 2) * g.hd, kh = (int64_t) (g.n_kv / 2) * g.hd, ffh = g.n_ff / 2;
++                uint64_t sh = 0;
++                if (pack.has_stq && stq_pair_type(t.type, rn) && name.ends_with(".weight")) {   // STQ_PAIR1 shard per card
++                    if (name.ends_with(".attn_qgkv.weight")) sh = stq_pair_blob_bytes(2 * qh + 2 * kh, g.n_embd, rn);
++                    else if (name.ends_with(".attn_output.weight")) sh = stq_pair_blob_bytes(g.n_embd, qh, rn);
++                    else if (name.ends_with(".ffn_gate.weight") || name.ends_with(".ffn_up.weight"))
++                        sh = stq_pair_blob_bytes(ffh, g.n_embd, rn);
++                    else if (name.ends_with(".ffn_down.weight")) sh = stq_pair_blob_bytes(g.n_embd, ffh, rn);
++                }
++                if (sh != 0) sharded_layer_w += core::cuda_malloc_bytes(sh);
++                else replicated_norm_w += core::cuda_malloc_bytes(t.bytes);
++            }
+         } else {
+             main_only_w += core::cuda_malloc_bytes(t.type == kTypeBF16 ? t.bytes * 2 : t.bytes);
+         }
+diff --git a/src/models/museglimmer/tensor.hpp b/src/models/museglimmer/tensor.hpp
+index 454f453..f6465b3 100644
+--- a/src/models/museglimmer/tensor.hpp
++++ b/src/models/museglimmer/tensor.hpp
+@@ -7,6 +7,8 @@
+ #include "basalt/model/batch_window.hpp"
+ #include "basalt/model/memory_plan.hpp"
+ #include "basalt/model/multi_gpu.hpp"
++#include "basalt/kernels/stq_dense.hpp"
++#include "basalt/kernels/tp_allreduce.hpp"
+ #include "basalt/models/museglimmer/kernels.hpp"
+ #include "models/museglimmer/pack.hpp"
+ 
+@@ -27,8 +29,8 @@ struct Shared;
+ 
+ constexpr int kTensorCards = 2;
+ 
+-/// True when `g` divides evenly across two cards on NVFP4 tile boundaries.
+-bool tensor_fits(const Geometry& g, std::string& err);
++/// True when `g` divides evenly across two cards on tile boundaries (NVFP4, or STQ_PAIR1 dense when `has_stq`).
++bool tensor_fits(const Geometry& g, bool has_stq, std::string& err);
+ 
+ /// The dry run of a tensor-parallel start (memory_plan.hpp).
+ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t want, KvType kv, model::MemoryPlan& p);
+@@ -92,6 +94,13 @@ struct TensorShared {
+     DraftHead head;                          ///< with a drafter
+     double link_clocks = 0.0;                ///< clocks a byte takes over the slower card's link with both ways in use (peer access: 0)
+     TpLink decode_link[kTensorCards];
++    /// [stq] model-agnostic two-card FP32 all-reduce pair (basalt/kernels/tp_allreduce.hpp: P2P or mapped host memory).
++    basalt::kernels::TpSync stq_sync[kTensorCards];
++    bool stq_sync_ready = false;
++    void* stq_prompt_pool[kTensorCards] = {};///< [stq] private STQ prompt scratch per card
++    basalt::kernels::StqPromptScratch stq_prompt_sc[kTensorCards];
++    void* stq_stage = nullptr;               ///< [stq] page-locked [chunk_rows][E] fp32 staging for prompt chunks
++    cudaEvent_t stq_ev[2] = {nullptr, nullptr};
+     bool p2p = false;                        ///< the cards write each other's memory
+     std::set<uint64_t> loaded;               ///< the sets of kernels the windows so far have put on the cards (tensor_window)
+     /// Two chunks of a long read run at once: lane 0 on the sessions' own prompt paths and streams, lane 1 on these.
+diff --git a/src/models/museglimmer/tensor_forward.cpp b/src/models/museglimmer/tensor_forward.cpp
+index 552e60b..d8515db 100644
+--- a/src/models/museglimmer/tensor_forward.cpp
++++ b/src/models/museglimmer/tensor_forward.cpp
+@@ -14,7 +14,9 @@
+ #include <chrono>
+ #include <cmath>
+ #include <cstring>
++#include <exception>
+ #include <stdexcept>
++#include <thread>
+ #include <string>
+ 
+ namespace basalt::models::museglimmer {
+@@ -50,6 +52,10 @@ InboxLayout inbox_layout(int tile_rows, int E) {
+ 
+ TensorShared::~TensorShared() {
+     sync();
++    if (stq_sync_ready) {   // [stq] model-agnostic all-reduce pair (P2P or mapped host memory)
++        basalt::kernels::tp_sync_free(stq_sync);
++        stq_sync_ready = false;
++    }
+     for (int r = 0; r < kTensorCards; ++r) {
+         const core::OnDevice on(devs[r]);
+         ahead[r].reset();
+@@ -87,7 +93,17 @@ TensorShared::~TensorShared() {
+         if (gen_dev[1]) cudaFree(gen_dev[1]);
+         if (inbox[1]) cudaFree(inbox[1]);
+     }
++    for (int r = 0; r < kTensorCards; ++r) {
++        if (stq_prompt_pool[r]) {
++            const core::OnDevice on(devs[r]);
++            cudaFree(stq_prompt_pool[r]);
++            stq_prompt_pool[r] = nullptr;
++        }
++    }
+     if (host_slab) cudaFreeHost(host_slab);
++    if (stq_stage) cudaFreeHost(stq_stage);
++    for (cudaEvent_t e : stq_ev)
++        if (e) cudaEventDestroy(e);
+ }
+ 
+ bool TensorShared::sync() const {
+@@ -275,6 +291,49 @@ bool TensorShared::init(const MuseGlimmerModel& m, int rows, std::string& err) {
+         dl.tile_rows = tile;
+     }
+     if (!p2p && !time_links(err)) return false;
++    if (m.pack().has_stq) {   // [stq] two-card FP32 all-reduce (basalt/kernels/tp_allreduce.hpp): P2P or the mapped host slab
++        basalt::kernels::TpLink link = basalt::kernels::TpLink::Host;
++        std::string lerr;
++        if (!basalt::kernels::tp_link_choose(devs[0], devs[1], "", link, lerr)) {
++            err = lerr.empty() ? "cannot choose the STQ tensor-parallel link" : lerr;
++            return false;
++        }
++        // decode: plain FP32 allreduce (small); prompt: 12-bit packed rows (25/16 bytes per element) in slices
++        const int max_rows = std::max({rows, kBatchRows, 2 * kRows});
++        const int64_t max_elems = (int64_t) max_rows * (int64_t) E;
++        const int64_t sliced_elems = (int64_t) chunk_rows(m.geo()) * (int64_t) E;
++        if (!basalt::kernels::tp_sync_alloc(stq_sync, devs[0], devs[1], (int) max_elems, sliced_elems, link, lerr, false, true)) {
++            err = lerr.empty() ? "cannot allocate the STQ tensor-parallel all-reduce buffers" : lerr;
++            return false;
++        }
++        stq_sync_ready = true;
++        basalt::log::info("basalt museglimmer", "gpu-mode tensor: STQ all-reduce over %s, %d FP32 decode / %lld packed prompt values",
++                          basalt::kernels::tp_link_name(link), (int) max_elems, (long long) sliced_elems);
++    }
++    if (m.pack().has_stq) {   // [stq] private STQ prompt scratch per card: no aliasing with qp_/qg_/att_/mlp_
++        const int C = chunk_rows(m.geo());
++        const int64_t max_e = std::max<int64_t>(m.geo().n_embd, (int64_t) m.geo().n_head * m.geo().hd);
++        const size_t bytes = basalt::kernels::stq_prompt_scratch_bytes(C, max_e, m.geo().n_ff);
++        for (int r = 0; r < kTensorCards; ++r) {
++            const core::OnDevice on(devs[r]);
++            if (cudaMalloc(&stq_prompt_pool[r], bytes) != cudaSuccess) {
++                cudaGetLastError();
++                err = "out of device memory for the STQ prompt scratch";
++                return false;
++            }
++            basalt::kernels::stq_prompt_scratch_init(stq_prompt_sc[r], stq_prompt_pool[r], C, (int) max_e, m.geo().n_ff);
++        }
++    }
++    if (m.pack().has_stq) {   // [stq] page-locked staging for the prompt chunks' rows and the picture rows
++        const size_t bytes = (size_t) chunk_rows(m.geo()) * (size_t) E * sizeof(float);
++        if (cudaHostAlloc(&stq_stage, bytes, cudaHostAllocPortable) != cudaSuccess ||
++            cudaEventCreateWithFlags(&stq_ev[0], cudaEventDisableTiming) != cudaSuccess ||
++            cudaEventCreateWithFlags(&stq_ev[1], cudaEventDisableTiming) != cudaSuccess) {
++            cudaGetLastError();
++            err = "out of page-locked memory for the STQ prompt staging";
++            return false;
++        }
++    }
+     basalt::log::info("basalt museglimmer", "gpu-mode tensor: CUDA%d and CUDA%d link over %s", devs[0], devs[1],
+                       p2p ? "P2P" : "host memory");
+     return init_head(m, tile, err) && init_lanes(m, err);
+@@ -365,6 +424,65 @@ void Session::tensor_begin(int rank, int rows) {
+ }
+ 
+ void Session::tensor_layer(int l, int rank, int rows, bool tree) {
++    if (m_.pack().has_stq) {
++        // [stq] STQ_PAIR1 dense layer, two cards: qgkv row shard (16 Q + 16 gate + 1 K + 1 V), attention on 16 heads /
++        // 1 KV head, attention output K half (fused epilogue prepped) + FP32 all-reduce, gate/up row halves + down K half
++        // (fused STQ MLP) + FP32 all-reduce, then the shared post-FFN norm and residual.
++        TensorShared& ts = *sh_->tensor;
++        Shared& x = rank == 0 ? *x_ : *ts.sh1;
++        const cudaStream_t st = rank == 0 ? stream_ : ts.stream1;
++        const int E = g_.n_embd;
++        const int64_t qd_l = (int64_t) (g_.n_head / 2) * g_.hd;
++        const int64_t kd_l = (int64_t) (g_.n_kv / 2) * g_.hd;
++        const int64_t QG = 2 * qd_l + 2 * kd_l;
++        const int32_t* pos = x.io + x.R;
++        const LayerWeights& w = m_.layer(l, rank);
++        const LayerShape& s = w.sh;
++        stq_dense_gemm(dense_of(w.stq_qgkv), x.act, true, x.qg, QG, rows, x.stq, st);
++        Prep p;
++        p.q = x.qg, p.k = x.qg + 2 * qd_l, p.v = x.qg + 2 * qd_l + kd_l, p.ldq = p.ldk = p.ldv = QG;
++        p.pos = pos;
++        p.q_scale = g_.q_scale / std::sqrt((float) g_.hd), p.rope = w.rope, p.eps = g_.rms_eps;
++        p.sh = s;
++        p.kv_type = m_.layer_kv_type(l);
++        p.q_out = x.qp;
++        p.kv = kv_segs_rank(l, rank);
++        p.tree = tree ? x.tree : nullptr;
++        p.warm_keys = 8192;
++        attn_prep(p, rows, st);
++        Attn a;
++        a.q = x.qp, a.pos = pos, a.gate = x.qg + qd_l, a.ld_gate = QG, a.sh = s, a.kv_type = m_.layer_kv_type(l);
++        a.kv = p.kv;
++        a.max_keys = s.window > 0 ? s.window : std::max<int64_t>(1024, m_.context());
++        a.scratch = x.attn_scr;
++        a.act = x.act;
++        a.tree = p.tree;
++        a.stq_suh = w.stq_o.suh();   // fused attention epilogue: this card's K half (2048) of the o input transform
++        a.stq_hi = x.stq.act_hi;
++        a.stq_inv = x.stq.act_inv;
++        a.stq_r0 = 0;
++        a.stq_T = rows;
++        attn_rows(a, qd_l, rows, st);
++        stq_dense_gemm_prepped(dense_of(w.stq_o), x.tmp, E, rows, x.stq, st);
++        const int64_t rne = (int64_t) rows * E;
++        basalt::kernels::tp_allreduce_f32(x.tmp, x.tmp, (int) rne, ts.stq_sync[rank], st);
++        add_norm_pack(x.x, x.tmp, w.post_attn, g_.post_eps, w.ffn_norm, g_.rms_eps, x.act, rows, E, st);
++        stq_dense_mlp(dense_of(w.stq_gate), dense_of(w.stq_up), dense_of(w.stq_down), x.act, true, x.mlp, E, rows, x.stq, st);
++        basalt::kernels::tp_allreduce_f32(x.mlp, x.mlp, (int) rne, ts.stq_sync[rank], st);
++        FfnEnd fe;
++        fe.x = x.x, fe.mlp = x.mlp, fe.n_post = w.post_ffw, fe.eps_post = g_.post_eps, fe.eps = g_.rms_eps;
++        if (l + 1 < g_.n_layers) {
++            fe.next_w = m_.layer(l + 1, rank).attn_norm;
++            fe.act = x.act;
++        } else if (rank == 0) {
++            fe.next_w = m_.output_norm();
++            fe.xn = x.xn;
++        }
++        ffn_end(fe, rows, E, st);
++        for (int j = 0; rank == 0 && j < kTaps; ++j)
++            if (kTapLayers[j] == l) drafter_tap(j, x.x, rows);
++        return;
++    }
+     TensorShared& ts = *sh_->tensor;
+     Shared& x = rank == 0 ? *x_ : *ts.sh1;
+     const cudaStream_t st = rank == 0 ? stream_ : ts.stream1;
+@@ -553,7 +671,70 @@ bool Session::tensor_window(int rows, int head, float* logits, uint64_t shape, s
+ // its last product reads, a sixth of a partial sum's bytes, and both cards run that product over all the heads; the MLP's
+ // partial sums cross packed. The chunk before it on the other lane has written and read a layer's cells before this one writes
+ // them (PromptLane::read), so two chunks can be in flight.
++// [stq] one prompt chunk on both cards: card 0 embeds the tokens (or stages a picture's rows), the rows cross to card 1
++// through page-locked memory, then a host thread per card runs the chunk's layers over its STQ shards; the O and down
++// partial sums cross inside forward_stq_tp through tp_allreduce_f32. Card 0's drafter taps land in its rings.
++void Session::tensor_prompt_stq(const int32_t* tokens, const float* pic, int n, int64_t pos0) {
++    TensorShared& ts = *sh_->tensor;
++    if (*ts.err_host != 0) throw std::runtime_error("tensor-parallel peer synchronization timed out");
++    if (n <= 0) return;
++    if ((int64_t) n > chunk_rows(g_)) throw std::runtime_error("museglimmer tensor-prompt: chunk wider than chunk_rows");
++    const int E = g_.n_embd;
++    PromptPath* const p[kTensorCards] = {&sh_->prompt, &ts.sh1->prompt};
++    const cudaStream_t st[kTensorCards] = {stream_, ts.stream1};
++    const std::vector<SegKv>* const caches[kTensorCards] = {&caches_, &tensor_caches_};
++    const int32_t* pos[kTensorCards] = {nullptr, nullptr};
++    {
++        const core::OnDevice on(ts.devs[0]);
++        pos[0] = tokens ? p[0]->tensor_embed(tokens, n, pos0, st[0]) : p[0]->tensor_picture(pic, n, pos0, st[0]);
++    }
++    {
++        const core::OnDevice on(ts.devs[1]);
++        pos[1] = p[1]->positions(n, pos0, st[1]);
++    }
++    {
++        const core::OnDevice on(ts.devs[0]);
++        if (cudaMemcpyAsync(ts.stq_stage, p[0]->x_rows(), (size_t) n * (size_t) E * 4, cudaMemcpyDeviceToHost, st[0]) != cudaSuccess)
++            throw std::runtime_error("museglimmer tensor-prompt: cannot stage the chunk rows");
++        if (cudaEventRecord(ts.stq_ev[0], st[0]) != cudaSuccess)
++            throw std::runtime_error("museglimmer tensor-prompt: cannot record the staged rows");
++    }
++    {
++        const core::OnDevice on(ts.devs[1]);
++        if (cudaStreamWaitEvent(st[1], ts.stq_ev[0], 0) != cudaSuccess ||
++            cudaMemcpyAsync(p[1]->x_rows(), ts.stq_stage, (size_t) n * (size_t) E * 4, cudaMemcpyHostToDevice, st[1]) != cudaSuccess)
++            throw std::runtime_error("museglimmer tensor-prompt: cannot copy the chunk rows");
++    }
++    std::exception_ptr err1 = nullptr;
++    std::thread th([&] {
++        try {
++            const core::OnDevice on(ts.devs[1]);
++            p[1]->forward_stq_tp(1, n, pos0, pos[1], *caches[1], st[1], ts.stq_sync, ts.stq_prompt_sc[1], false);
++        } catch (...) { err1 = std::current_exception(); }
++    });
++    std::exception_ptr err0 = nullptr;
++    try {
++        const core::OnDevice on(ts.devs[0]);
++        p[0]->forward_stq_tp(0, n, pos0, pos[0], *caches[0], st[0], ts.stq_sync, ts.stq_prompt_sc[0], m_.has_drafter());
++    } catch (...) { err0 = std::current_exception(); }
++    th.join();
++    if (err0) std::rethrow_exception(err0);
++    if (err1) std::rethrow_exception(err1);
++    if (cudaStreamSynchronize(st[0]) != cudaSuccess || cudaStreamSynchronize(st[1]) != cudaSuccess)
++        throw std::runtime_error("museglimmer tensor-prompt: a card's stream failed");
++    if (ds_ && m_.has_drafter()) {   // card 0's drafter rings from the chunk's taps
++        const core::OnDevice on(ts.devs[0]);
++        p[0]->draft_commit(*ds_, n, pos0, st[0]);
++        if (cudaStreamSynchronize(st[0]) != cudaSuccess)
++            throw std::runtime_error("museglimmer tensor-prompt: the drafter's commit failed");
++    }
++}
++
+ void Session::tensor_prompt(const int32_t* tokens, const float* pic, int n, int64_t pos0, int k) {
++    if (m_.pack().has_stq) {   // [stq] synchronous two-thread STQ prompt chunk (O and down partial sums cross on tp_allreduce)
++        tensor_prompt_stq(tokens, pic, n, pos0);
++        return;
++    }
+     TensorShared& ts = *sh_->tensor;
+     if (*ts.err_host != 0) throw std::runtime_error("tensor-parallel peer synchronization timed out");
+     PromptLane& a = ts.lanes[k];

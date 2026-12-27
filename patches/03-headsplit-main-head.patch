@@ -1,0 +1,416 @@
+diff --git a/include/basalt/models/museglimmer/kernels.hpp b/include/basalt/models/museglimmer/kernels.hpp
+index 710c4f9..fbcd33c 100644
+--- a/include/basalt/models/museglimmer/kernels.hpp
++++ b/include/basalt/models/museglimmer/kernels.hpp
+@@ -257,8 +257,9 @@ struct FfnEnd {
+ };
+ void ffn_end(const FfnEnd& f, int rows, int width, void* stream);
+ /// out[r][i] = cap * tanh(in[r][i] * mult / cap) for i < n: the head's rows (`ld_in` apart, its padding rows left out)
+-/// into the logits (`n` apart).
+-void softcap_rows(const float* in, int64_t ld_in, int rows, int64_t n, float mult, float cap, float* out, void* stream);
++/// into the logits (`ld_out` apart; 0: the same as `n`).
++void softcap_rows(const float* in, int64_t ld_in, int rows, int64_t n, float mult, float cap, float* out, void* stream,
++                  int64_t ld_out = 0);
+ 
+ // ---- two-card tensor-parallel exchange (kernels/tp_allreduce.cu) ------------------------------------------------------
+ 
+diff --git a/src/models/museglimmer/kernels/glue.cu b/src/models/museglimmer/kernels/glue.cu
+index 5fb4871..9564282 100644
+--- a/src/models/museglimmer/kernels/glue.cu
++++ b/src/models/museglimmer/kernels/glue.cu
+@@ -278,12 +278,13 @@ __global__ void __launch_bounds__(kEndThreads) ffn_end_kernel(FfnEnd f, int widt
+         }
+ }
+ 
+-__global__ void softcap_kernel(const float* __restrict__ in, int64_t ld_in, int64_t n, float mult, float cap, float* __restrict__ out) {
++__global__ void softcap_kernel(const float* __restrict__ in, int64_t ld_in, int64_t n, int64_t ld_out, float mult, float cap,
++                               float* __restrict__ out) {
+     bk::pdl_wait();
+     bk::pdl_launch_dependents();
+     const int r = blockIdx.y;
+     const float inv = 1.0f / cap;
+-    const int64_t row = r * ld_in, dst = r * n;
++    const int64_t row = r * ld_in, dst = r * ld_out;
+     if (((row | dst | n) & 3) == 0 && (((uintptr_t) in | (uintptr_t) out) & 15) == 0) {
+         for (int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x; i < n / 4; i += (int64_t) gridDim.x * blockDim.x) {
+             float4 v = reinterpret_cast<const float4*>(in + row)[i];
+@@ -296,7 +297,7 @@ __global__ void softcap_kernel(const float* __restrict__ in, int64_t ld_in, int6
+         return;
+     }
+     for (int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x; i < n; i += (int64_t) gridDim.x * blockDim.x)
+-        out[r * n + i] = cap * tanhf(in[r * ld_in + i] * mult * inv);
++        out[dst + i] = cap * tanhf(in[row + i] * mult * inv);
+ }
+ 
+ }  // namespace
+@@ -348,9 +349,11 @@ void ffn_end(const FfnEnd& f, int rows, int width, void* stream) {
+     check("ffn_end");
+ }
+ 
+-void softcap_rows(const float* in, int64_t ld_in, int rows, int64_t n, float mult, float cap, float* out, void* stream) {
++void softcap_rows(const float* in, int64_t ld_in, int rows, int64_t n, float mult, float cap, float* out, void* stream,
++                  int64_t ld_out) {
+     if (rows <= 0) return;
+-    bk::launch_pdl(softcap_kernel, dim3(64, (unsigned) rows), dim3(256), 0, (cudaStream_t) stream, in, ld_in, n, mult, cap, out);
++    bk::launch_pdl(softcap_kernel, dim3(64, (unsigned) rows), dim3(256), 0, (cudaStream_t) stream, in, ld_in, n,
++                   ld_out ? ld_out : n, mult, cap, out);
+     check("softcap_rows");
+ }
+ 
+diff --git a/src/models/museglimmer/model.cpp b/src/models/museglimmer/model.cpp
+index 3932a88..7304f3a 100644
+--- a/src/models/museglimmer/model.cpp
++++ b/src/models/museglimmer/model.cpp
+@@ -390,15 +390,30 @@ model::Result MuseGlimmerModel::plan(const model::LoadRequest& req, core::LoadPl
+     };
+     const auto load_embd = [&] { return load_vocab("token_embd", reads, file, embd_, placement.map_embd_host); };
+     if (!defer_embd && !load_embd()) return fail(err);
+-    if (!load_vocab("output", head_reads, head_file, head_, false)) return fail(err);
++    // [head split] both cards score the main head: card 0 its rows [0, r0), card 1 the rest from its draft slice below.
++    head_split_ = tensor_head_split(g, tensor_, req.draft && g.draft.layers > 0);
++    if (head_split_) {
++        load_dev_ = device_;
++        if (!mat_row_slices("output", Vr, E, {{0, draft_head_rows0(g)}}, head_reads, head_file, head_, err)) return fail(err);
++    } else if (!load_vocab("output", head_reads, head_file, head_, false)) {
++        return fail(err);
++    }
+     if (const int64_t r0 = tensor_ && req.draft ? draft_head_rows0(g) : 0; r0 > 0) {   // card 1's share of the drafts' head
+         load_dev_ = device_of(1);
+         if (!mat_row_slices("output", Vr, E, {{r0, Vr - r0}}, reads, file, draft_head1_, err)) return fail(err);
+         load_dev_ = device_;
++        if (head_split_ && draft_head1_.rows != Vr - r0) {
++            err = "the main head's card-1 slice does not match the drafter's";
++            return fail(err);
++        }
+     }
+     // [split] the final norm runs in the last layer's ffn_end: on that layer's card (on rank 0 in tensor mode)
+     load_dev_ = tensor_ ? device_ : device_of(card_of(g.n_layers - 1));
+     if (!(output_norm_ = norm("output_norm.weight", false, err))) return fail(err);
++    if (head_split_) {   // card 1's last layer writes its xn: same factors, a second copy on its card
++        load_dev_ = device_of(1);
++        if (!(output_norm1_ = norm("output_norm.weight", false, err))) return fail(err);
++    }
+     load_dev_ = device_;
+     if (req.draft && g.draft.layers > 0 && !load_drafter(head_reads, head_file, err)) return fail(err);
+     // the window layers' rotary tables for the longest context the model takes (a global layer rotates nothing), on
+diff --git a/src/models/museglimmer/model.hpp b/src/models/museglimmer/model.hpp
+index cfd17ee..49347e6 100644
+--- a/src/models/museglimmer/model.hpp
++++ b/src/models/museglimmer/model.hpp
+@@ -246,7 +246,12 @@ public:
+     const Mat& embedding() const { return embd_; }            ///< [vocab_rows][n_embd], NVFP4 or MXFP8 (Pack::mx8)
+     const Mat& head() const { return head_; }                 ///< [vocab_rows][n_embd], the same
+     const Mat& draft_head1() const { return draft_head1_; }   ///< [tensor] card 1's rows of the drafts' head (tensor.hpp), else empty
++    /// [head split] card 1's rows of the main head, [vocab_rows - r0][n_embd]: the drafter's card 1 slice, not loaded twice.
++    const Mat& head1() const { return draft_head1_; }
+     const float* output_norm() const { return output_norm_; }
++    /// [head split] card `rank`'s copy of the final norm's factors (card 1's from the last layer's ffn_end).
++    const float* output_norm_for(int rank) const { return rank == 1 && output_norm1_ ? output_norm1_ : output_norm_; }
++    bool head_split() const { return head_split_; }
+     KvType kv_type() const { return kv_; }
+     bool kv_host_vmm() const { return kv_host_vmm_; }
+     bool layer_host_vmm(int l) const {
+@@ -361,6 +366,8 @@ private:
+     Mat draft_head1_;                        ///< [tensor] the head's rows from draft_head_rows0 on, on card 1: its share of the drafts' head
+     std::unique_ptr<DraftWeights> draft_;
+     float* output_norm_ = nullptr;
++    float* output_norm1_ = nullptr;          ///< [head split] the same factors on card 1
++    bool head_split_ = false;                ///< [head split] the main head runs on both cards (tensor_head_split)
+     std::vector<RopeTab> rope_swa_;          ///< per card
+     RopeTab rope_full_;
+     adapter::Bank bank_;
+diff --git a/src/models/museglimmer/session_internal.hpp b/src/models/museglimmer/session_internal.hpp
+index deaab8c..6ab3290 100644
+--- a/src/models/museglimmer/session_internal.hpp
++++ b/src/models/museglimmer/session_internal.hpp
+@@ -336,7 +336,9 @@ private:
+     // a card's part of a window: its rows in, layer after layer, and the main card's head
+     void tensor_begin(int rank, int rows);
+     void tensor_layer(int l, int rank, int rows, bool tree);
+-    void tensor_head(int rows, int head, float* logits);
++    void tensor_head(int rows, int head, float* logits, bool capture = false);
++    /// [head split] card 1's share of the main head; `capture`: the load capture keeps only the local kernels.
++    void tensor_head_peer(int rows, int head, bool capture = false);
+     void tensor_draft_head(const void* packed, int rows, float* logits, cudaStream_t s);
+     bool tensor_window(int rows, int head, float* logits, uint64_t shape, std::string& err, bool tree = false);
+     void tensor_prompt(const int32_t* tokens, const float* rows, int n, int64_t pos0, int lane = 0);
+diff --git a/src/models/museglimmer/tensor.cpp b/src/models/museglimmer/tensor.cpp
+index 3bd598d..66b0edc 100644
+--- a/src/models/museglimmer/tensor.cpp
++++ b/src/models/museglimmer/tensor.cpp
+@@ -55,6 +55,12 @@ int64_t draft_head_rows0(const Geometry& g) {
+     return (int64_t) ((nc + 1) / 2 + nc / 64) * kC;
+ }
+ 
++bool tensor_head_split(const Geometry& g, bool tensor, bool drafter) {
++    if (!tensor || !drafter || g.draft.layers == 0) return false;
++    const int64_t r0 = draft_head_rows0(g), Vr = g.vocab_rows();
++    return r0 > 0 && r0 < Vr && (Vr - r0) % 128 == 0 && g.n_embd % 64 == 0;
++}
++
+ bool draft_mlp_shared(const Geometry& g) {
+     const int64_t half = g.draft.n_ff / 2;
+     return g.draft.layers > 0 && half % 256 == 0 && kernels::nvfp4p::fits(half, g.n_embd) && kernels::nvfp4p::fits(g.n_embd, half);
+@@ -480,6 +486,8 @@ model::Result MuseGlimmerModel::tensor_fit(int64_t want, uint64_t vision_extra,
+     const int rows = verify_rows();
+     const int wr = std::max(rows, museglimmer::window_rows(n_sess));
+     const uint64_t asked = main_reserve(flags_);
++    const bool head_split = tensor_head_split(g, true, has_drafter());
++    const uint64_t head1_buf = head_split ? core::cuda_malloc_bytes((uint64_t) wr * (uint64_t) (g.vocab_rows() - draft_head_rows0(g)) * 4) : 0;
+     const uint64_t reserve = asked > vision_modules ? asked - vision_modules : 0;   // [vision] staging leaves on card 0
+     const uint64_t gran = core::vmm::supported() ? core::vmm::granularity() : 0;
+     if (flags_.kv_floor != 0 && gran == 0)
+@@ -503,7 +511,7 @@ model::Result MuseGlimmerModel::tensor_fit(int64_t want, uint64_t vision_extra,
+         const uint64_t own = lane_bytes(g, has_drafter()) +
+                              (c == 0 ? shared_bytes(g, 0, kv_, n_sess, has_drafter(), pack_.has_stq, pack_.mx8, rows) + kSessionOwn
+                                      : later_card_bytes(g, n_sess, has_drafter(), pack_.has_stq, pack_.mx8, wr, 0, 0, 0) + kCardSlack +
+-                                           (has_drafter() ? draft_head_bytes1(g, wr) : 0));
++                                           (has_drafter() ? draft_head_bytes1(g, wr) : 0) + head1_buf);
+         const uint64_t need = own + spare + shape.plan.conv(want);
+         if (need > free_b) {
+             const std::string& label = flags_.gpus.cards[(size_t) c].label;
+@@ -568,6 +576,8 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
+     }
+ 
+     uint64_t sharded_layer_w = 0, replicated_norm_w = 0, main_only_w = 0, draft1_w = 0;
++    const bool head_split = tensor_head_split(g, true, drafter);
++    const int64_t head_r0 = head_split ? draft_head_rows0(g) : 0;
+     for (const auto& [name, t] : pack.tensors) {
+         if (name.starts_with("dflash.")) {
+             if (name.find(".ffn_gate.") != std::string::npos || name.find(".ffn_up.") != std::string::npos || name.find(".ffn_down.") != std::string::npos)
+@@ -594,6 +604,8 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
+                 if (sh != 0) sharded_layer_w += core::cuda_malloc_bytes(sh);
+                 else replicated_norm_w += core::cuda_malloc_bytes(t.bytes);
+             }
++        } else if (head_split && name == "output.weight") {   // card 0's rows [0, r0); card 1's are in its draft slice
++            main_only_w += core::cuda_malloc_bytes(kernels::nvfp4p::bytes(head_r0, g.n_embd));
+         } else {
+             main_only_w += core::cuda_malloc_bytes(t.type == kTypeBF16 ? t.bytes * 2 : t.bytes);
+         }
+@@ -602,6 +614,8 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
+     if (drafter) main_only_w += drafter_card_bytes(pack) - draft1_w;
+     const int64_t head0 = drafter ? draft_head_rows0(g) : 0;
+     const uint64_t head1_w = head0 > 0 ? core::cuda_malloc_bytes(kernels::nvfp4p::bytes(g.vocab_rows() - head0, g.n_embd)) : 0;
++    // [head split] card 1's raw logits rows [R][Vr - r0] (page-locked staging is host memory, not VRAM)
++    const uint64_t head1_buf = head_split ? core::cuda_malloc_bytes((uint64_t) wr * (uint64_t) (g.vocab_rows() - head_r0) * 4) : 0;
+     const uint64_t rope_w = core::cuda_malloc_bytes((uint64_t) rope_lo_floats(g.hd) * 4) +
+                             core::cuda_malloc_bytes((uint64_t) rope_hi_floats(g.hd, want) * 4);
+ 
+@@ -616,7 +630,7 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
+         c.reserve = i == 0 ? reserve + vision_room(pack, ask.req.vision, drafter) : kSplitMargin;
+         c.workspace = lane_bytes(g, drafter) + (i == 0 ? shared_bytes(g, 0, kv, n_sess, drafter, pack.has_stq, pack.mx8, rows)
+                                                       : later_card_bytes(g, n_sess, drafter, pack.has_stq, pack.mx8, wr, 0, 0, 0) +
+-                                                            (drafter ? draft_head_bytes1(g, wr) : 0));
++                                                            (drafter ? draft_head_bytes1(g, wr) : 0) + head1_buf);
+         core::KvFloorShape shape = kv_floor_shape(pack, kv, want, n_sess, drafter, rows, gran, 0, g.n_layers, i == 0, false, -1,
+                                                   g.n_kv / 2);
+         shape.label = "CUDA" + std::to_string(c.device);
+diff --git a/src/models/museglimmer/tensor.hpp b/src/models/museglimmer/tensor.hpp
+index f6465b3..a37e4fa 100644
+--- a/src/models/museglimmer/tensor.hpp
++++ b/src/models/museglimmer/tensor.hpp
+@@ -64,6 +64,10 @@ bool draft_mlp_shared(const Geometry& g);
+ /// Card 1's device bytes for its share of the drafts' head beside its rows: a pass's logits and their chunks' results.
+ uint64_t draft_head_bytes1(const Geometry& g, int rows);
+ 
++/// [head split] Both cards score the main head: card 0 its rows [0, r0) and card 1 the rest, with r0 = draft_head_rows0
++/// (the drafter's own slice on card 1, so no weight is loaded twice). Needs a drafter slice and a 128-row aligned tail.
++bool tensor_head_split(const Geometry& g, bool tensor, bool drafter);
++
+ /// The drafts' head on both cards (Session::tensor_draft_head): the block's rows go to card 1, each card runs its rows of the
+ /// head and takes their chunks' best (kernels::row_logprob_parts), and card 0 merges them.
+ struct DraftHead {
+@@ -108,10 +112,17 @@ struct TensorShared {
+     std::unique_ptr<PromptPath> ahead[kTensorCards];
+     cudaStream_t ahead_stream[kTensorCards] = {};
+ 
++    /// [head split] card 1's rows of the main head: its logits buffer in VRAM (raw rows), the page-locked staging card 0
++    /// copies them in from, and the event that orders the two copies.
++    float* head1_logits = nullptr;
++    float* head_stage = nullptr;
++    cudaEvent_t head1_done = nullptr;
++
+     ~TensorShared();
+     bool init(const MuseGlimmerModel& m, int rows, std::string& err);
+     bool init_lanes(const MuseGlimmerModel& m, std::string& err);
+     bool init_head(const MuseGlimmerModel& m, int rows, std::string& err);
++    bool init_main_head(const MuseGlimmerModel& m, int rows, std::string& err);
+     bool time_links(std::string& err);
+     /// Queues `bytes` at `src` on card `r` to `dst` on the other card behind packed[0] and packed[1]; sent[r][part] follows
+     /// them. `at`: where the part lies among what the card sends at once (page-locked memory holds it there).
+diff --git a/src/models/museglimmer/tensor_forward.cpp b/src/models/museglimmer/tensor_forward.cpp
+index 964e5de..5a51ccc 100644
+--- a/src/models/museglimmer/tensor_forward.cpp
++++ b/src/models/museglimmer/tensor_forward.cpp
+@@ -81,6 +81,12 @@ TensorShared::~TensorShared() {
+     }
+     if (head.rows_h) cudaFreeHost(head.rows_h);
+     if (head.parts_h) cudaFreeHost(head.parts_h);
++    if (head_stage) cudaFreeHost(head_stage);
++    if (head1_done) cudaEventDestroy(head1_done);
++    {
++        const core::OnDevice on(devs[1]);
++        if (head1_logits) cudaFree(head1_logits);
++    }
+     {
+         const core::OnDevice on(devs[0]);
+         if (gen_dev[0]) cudaFree(gen_dev[0]);
+@@ -161,7 +167,7 @@ bool TensorShared::init_head(const MuseGlimmerModel& m, int rows, std::string& e
+     const Geometry& g = m.geo();
+     const int64_t r1 = m.draft_head1().rows;
+     if (!m.has_drafter() || r1 == 0) return true;
+-    const int nc = bk::row_logprobs_chunks(g.n_vocab), c1 = nc - (int) ((m.head().rows - r1) / bk::kLogprobChunk);
++    const int nc = bk::row_logprobs_chunks(g.n_vocab), c1 = nc - (int) ((g.vocab_rows() - r1) / bk::kLogprobChunk);
+     const size_t R = (size_t) std::max(rows, kBatchRows), part = (size_t) bk::logprob_part_floats(g.draft.top_k) * 4;
+     bool ok = true;
+     const auto event = [&](cudaEvent_t& e) { ok = ok && cudaEventCreateWithFlags(&e, cudaEventDisableTiming) == cudaSuccess; };
+@@ -184,6 +190,25 @@ bool TensorShared::init_head(const MuseGlimmerModel& m, int rows, std::string& e
+     return ok;
+ }
+ 
++// [head split] card 1's share of the main head: its logits rows in VRAM and the page-locked staging the two copies use.
++bool TensorShared::init_main_head(const MuseGlimmerModel& m, int rows, std::string& err) {
++    if (!m.head_split()) return true;
++    const int64_t r1 = m.head1().rows;
++    const size_t R = (size_t) std::max(rows, kBatchRows);
++    bool ok = true;
++    {
++        const core::OnDevice on(devs[1]);
++        ok = cudaMalloc((void**) &head1_logits, R * (size_t) r1 * 4) == cudaSuccess &&
++             cudaEventCreateWithFlags(&head1_done, cudaEventDisableTiming) == cudaSuccess;
++    }
++    ok = ok && cudaHostAlloc((void**) &head_stage, R * (size_t) r1 * 4, cudaHostAllocPortable) == cudaSuccess;
++    if (!ok) {
++        cudaGetLastError();
++        err = "out of memory for the main head on two cards";
++    }
++    return ok;
++}
++
+ // The slower link's speed, for the pace of the rows that cross beside a running product (TpEarly): both cards copy out and in at
+ // once, as an exchange does. A few ms.
+ bool TensorShared::time_links(std::string& err) {
+@@ -336,7 +361,7 @@ bool TensorShared::init(const MuseGlimmerModel& m, int rows, std::string& err) {
+     }
+     basalt::log::info("basalt museglimmer", "gpu-mode tensor: CUDA%d and CUDA%d link over %s", devs[0], devs[1],
+                       p2p ? "P2P" : "host memory");
+-    return init_head(m, tile, err) && init_lanes(m, err);
++    return init_head(m, tile, err) && init_main_head(m, tile, err) && init_lanes(m, err);
+ }
+ 
+ void TensorShared::send(PromptLane& a, int r, int part, void* dst, const void* src, size_t at, size_t bytes) const {
+@@ -479,10 +504,11 @@ void Session::tensor_layer(int l, int rank, int rows, bool tree) {
+         stq_dense_mlp(dense_of(w.stq_gate), dense_of(w.stq_up), dense_of(w.stq_down), x.act, true, x.mlp, E, rows, x.stq, st);
+         // [stq] the fused all-reduce + ffn_end (rows <= 2 or over the inbox: the split kernels, as above)
+         if (fused_ok) {
++            const bool own_xn = rank == 0 || m_.head_split();
+             const float* fe_next_w = l + 1 < g_.n_layers ? m_.layer(l + 1, rank).attn_norm
+-                                                         : (rank == 0 ? m_.output_norm() : nullptr);
++                                                         : (own_xn ? m_.output_norm_for(rank) : nullptr);
+             void* fe_act = l + 1 < g_.n_layers ? (void*) x.act : nullptr;
+-            float* fe_xn = (l + 1 == g_.n_layers && rank == 0) ? x.xn : nullptr;
++            float* fe_xn = (l + 1 == g_.n_layers && own_xn) ? x.xn : nullptr;
+             basalt::kernels::tp_allreduce_f32_ffn_end_fused(x.mlp, x.x, w.post_ffw, g_.post_eps, fe_next_w,
+                                                             g_.rms_eps, fe_act, fe_xn, rows, E, ts.stq_sync[rank], st);
+         } else {
+@@ -492,8 +518,8 @@ void Session::tensor_layer(int l, int rank, int rows, bool tree) {
+             if (l + 1 < g_.n_layers) {
+                 fe.next_w = m_.layer(l + 1, rank).attn_norm;
+                 fe.act = x.act;
+-            } else if (rank == 0) {
+-                fe.next_w = m_.output_norm();
++            } else if (rank == 0 || m_.head_split()) {
++                fe.next_w = m_.output_norm_for(rank);
+                 fe.xn = x.xn;
+             }
+             ffn_end(fe, rows, E, st);
+@@ -575,8 +601,8 @@ void Session::tensor_layer(int l, int rank, int rows, bool tree) {
+     if (l + 1 < g_.n_layers) {
+         fe.next_w = m_.layer(l + 1, rank).attn_norm;
+         fe.act = x.act;
+-    } else if (rank == 0) {
+-        fe.next_w = m_.output_norm();
++    } else if (rank == 0 || m_.head_split()) {
++        fe.next_w = m_.output_norm_for(rank);
+         fe.xn = x.xn;
+     }
+     tp_allreduce_ffn_end(fe, rows, E, link, st, down);
+@@ -585,14 +611,48 @@ void Session::tensor_layer(int l, int rank, int rows, bool tree) {
+         if (kTapLayers[j] == l) drafter_tap(j, x.x, rows);
+ }
+ 
+-void Session::tensor_head(int rows, int head, float* logits) {
++void Session::tensor_head(int rows, int head, float* logits, bool capture) {
+     if (head <= 0) return;
+     Shared& x = *x_;
+     const int E = g_.n_embd;
+     wg::pack(x.xn + (size_t) (rows - head) * E, E, E, head, x.act, stream_);
+     const Mat& hm = m_.head();
+-    product(x, hm, x.hraw, hm.rows, head, x.act, stream_);
+-    softcap_rows(x.hraw, hm.rows, head, g_.n_vocab, g_.out_mult, g_.softcap, logits, stream_);
++    if (!m_.head_split()) {
++        product(x, hm, x.hraw, hm.rows, head, x.act, stream_);
++        softcap_rows(x.hraw, hm.rows, head, g_.n_vocab, g_.out_mult, g_.softcap, logits, stream_);
++        return;
++    }
++    // [head split] this card's rows [0, r0) of each of the last `head` rows straight into the logits ([head][V], `V`
++    // apart), softcapped in place; card 1's rows [r0, V) are copied in once its event has fired (not inside a capture).
++    TensorShared& ts = *sh_->tensor;
++    const int V = g_.n_vocab;
++    const int64_t r0 = hm.rows, r1 = m_.head1().rows;
++    product(x, hm, logits, V, head, x.act, stream_);
++    softcap_rows(logits, V, head, r0, g_.out_mult, g_.softcap, logits, stream_, V);
++    if (capture) return;
++    const core::OnDevice on(ts.devs[0]);
++    cudaStreamWaitEvent(stream_, ts.head1_done, 0);
++    cudaMemcpy2DAsync(logits + r0, (size_t) V * 4, ts.head_stage, (size_t) r1 * 4, (size_t) (V - r0) * 4, (size_t) head,
++                      cudaMemcpyHostToDevice, stream_);
++}
++
++// [head split] card 1's rows of the main head over the last `head` rows of the window: the packed normed rows into its
++// `act`, the product into its logits buffer ([R][r1]), softcapped in place, and the D2H into the page-locked staging
++// card 0 waits on. `capture`: the load capture keeps only the local kernels (no copy, no event).
++void Session::tensor_head_peer(int rows, int head, bool capture) {
++    if (head <= 0 || !m_.head_split()) return;
++    TensorShared& ts = *sh_->tensor;
++    Shared& x = *ts.sh1;
++    const int E = g_.n_embd;
++    const Mat& h1 = m_.head1();
++    const int64_t r1 = h1.rows;
++    wg::pack(x.xn + (size_t) (rows - head) * E, E, E, head, x.act, ts.stream1);
++    product(x, h1, ts.head1_logits, r1, head, x.act, ts.stream1);
++    softcap_rows(ts.head1_logits, r1, head, r1, g_.out_mult, g_.softcap, ts.head1_logits, ts.stream1);
++    if (capture) return;
++    const core::OnDevice on(ts.devs[1]);
++    cudaMemcpyAsync(ts.head_stage, ts.head1_logits, (size_t) head * (size_t) r1 * 4, cudaMemcpyDeviceToHost, ts.stream1);
++    cudaEventRecord(ts.head1_done, ts.stream1);
+ }
+ 
+ // The drafts' head over `rows` packed bf16 rows on both cards, into ts.head.parts: each card's product and its rows' chunks,
+@@ -602,7 +662,7 @@ void Session::tensor_draft_head(const void* packed, int rows, float* logits, cud
+     DraftHead& h = ts.head;
+     const Mat &hm = m_.head(), &h1 = m_.draft_head1();
+     const int V = g_.n_vocab, top = m_.drafter().g.top_k, nc = bk::row_logprobs_chunks(V), pf = bk::logprob_part_floats(top);
+-    const int64_t r0 = hm.rows - h1.rows;
++    const int64_t r0 = g_.vocab_rows() - h1.rows;
+     const int c0 = (int) (r0 / bk::kLogprobChunk), c1 = nc - c0;
+     const size_t in = (size_t) rows * g_.n_embd * 2, back = (size_t) c1 * pf * 4;
+     wg::Call c;
+@@ -674,7 +734,8 @@ bool Session::tensor_window(int rows, int head, float* logits, uint64_t shape, s
+             run(r, true, [&](int) { tensor_begin(r, rows); });
+             run(r, false, [&](int) {
+                 for (int l = 0; l < g_.n_layers; ++l) tensor_layer(l, r, rows, tree);
+-                if (r == 0) tensor_head(rows, head, logits);
++                if (r == 0) tensor_head(rows, head, logits, true);
++                else if (m_.head_split()) tensor_head_peer(rows, head, true);
+             });
+             if (!load.end(st, err)) return false;
+         }
+@@ -682,6 +743,7 @@ bool Session::tensor_window(int rows, int head, float* logits, uint64_t shape, s
+     for (int r = kTensorCards - 1; r >= 0; --r) run(r, true, [&](int) { tensor_begin(r, rows); });
+     for (int l = 0; l < g_.n_layers; ++l)
+         for (int r = kTensorCards - 1; r >= 0; --r) run(r, false, [&](int) { tensor_layer(l, r, rows, tree); });
++    if (m_.head_split()) run(1, false, [&](int) { tensor_head_peer(rows, head); });   // card 1's rows first: its event orders the copy
+     run(0, false, [&](int) { tensor_head(rows, head, logits); });
+     return check(err);
+ }

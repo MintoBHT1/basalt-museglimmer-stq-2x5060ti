@@ -1,0 +1,84 @@
+=== P2 communication audit probe | devices=2 | iters=100 ===
+GPU0: NVIDIA GeForce RTX 5060 Ti cc=12.0 pci=0001:0000 sm=36 mem=16311 MiB
+GPU1: NVIDIA GeForce RTX 5060 Ti cc=12.0 pci=0002:0000 sm=36 mem=16311 MiB
+canAccessPeer(0,1)=0 canAccessPeer(1,0)=0 -> effective P2P: NO
+atomicInc(b=3) old sequence: 0 1 2 3 0 1 2 3 0 1 2 3
+
+--- 1) One-way 416 KiB write, BOTH GPUs concurrently (rotating 4 ring slots, batch timing) ---
+  write st.wt      grid=8x256                              mean= 20.51 us  (20.77 GB/s one-way)
+  write st.wt      grid=16x256                             mean= 21.02 us  (20.26 GB/s one-way)
+  write st.wt      grid=16x512                             mean= 20.43 us  (20.85 GB/s one-way)
+  write st.wt      grid=16x1024                            mean= 20.50 us  (20.78 GB/s one-way)
+  write st.default grid=8x256                              mean= 22.88 us  (18.62 GB/s one-way)
+  write st.default grid=16x256                             mean= 20.48 us  (20.80 GB/s one-way)
+  write st.default grid=16x512                             mean= 24.27 us  (17.55 GB/s one-way)
+  write st.default grid=16x1024                            mean= 20.53 us  (20.75 GB/s one-way)
+  write st.cs      grid=8x256                              mean= 24.44 us  (17.43 GB/s one-way)
+  write st.cs      grid=16x256                             mean= 20.34 us  (20.94 GB/s one-way)
+  write st.cs      grid=16x512                             mean= 23.62 us  (18.04 GB/s one-way)
+  write st.cs      grid=16x1024                            mean= 20.46 us  (20.82 GB/s one-way)
+
+--- 2) One-way 416 KiB read, BOTH GPUs concurrently (rotating 4 ring slots, batch timing) ---
+  read  ld.cg      grid=8x256                              mean= 24.87 us  (17.13 GB/s one-way)
+  read  ld.cg      grid=16x256                             mean= 20.93 us  (20.35 GB/s one-way)
+  read  ld.cg      grid=16x512                             mean= 23.04 us  (18.49 GB/s one-way)
+  read  ld.cg      grid=16x1024                            mean= 26.03 us  (16.36 GB/s one-way)
+  read  ld.cs      grid=8x256                              mean= 24.93 us  (17.09 GB/s one-way)
+  read  ld.cs      grid=16x256                             mean= 27.37 us  (15.56 GB/s one-way)
+  read  ld.cs      grid=16x512                             mean= 25.71 us  (16.57 GB/s one-way)
+  read  ld.cs      grid=16x1024                            mean= 25.37 us  (16.79 GB/s one-way)
+  read  ld.default grid=8x256                              mean= 28.37 us  (15.02 GB/s one-way)
+  read  ld.default grid=16x256                             mean= 26.32 us  (16.18 GB/s one-way)
+  read  ld.default grid=16x512                             mean= 29.73 us  (14.33 GB/s one-way)
+  read  ld.default grid=16x1024                            mean= 27.99 us  (15.22 GB/s one-way)
+
+--- 3) Scalar row-read patterns (16 blocks; block b reads row b, scalar ld.cg) ---
+  row-scalar blockDim=256  active=256                      mean= 25.44 us  (16.74 GB/s one-way)
+  row-scalar blockDim=512  active=256                      mean= 29.27 us  (14.55 GB/s one-way)
+  row-scalar blockDim=1024 active=1024                     mean= 29.12 us  (14.63 GB/s one-way)
+  row-scalar blockDim=1024 active=512                      mean= 26.76 us  (15.92 GB/s one-way)
+
+--- 4) Concurrent write (416 KiB, up) + read (416 KiB, down) on EACH GPU (two streams) ---
+  write || read (16x512 each, wt || cg)                    mean= 43.10 us  (19.77 GB/s one-way)
+  write || read (16x256 || 16x1024, wt || cg)              mean= 41.20 us  (20.68 GB/s one-way)
+
+--- 4b) Per-GPU link bandwidth: GPU0 alone, then GPU1 alone (single GPU at a time, batch timing) ---
+  GPU0: write=19.42 us (21.93 GB/s)  read=19.50 us (21.84 GB/s)  write||read=33.26 us (combined 25.61 GB/s)
+  GPU1: write=21.71 us (19.62 GB/s)  read=20.31 us (20.98 GB/s)  write||read=31.51 us (combined 27.04 GB/s)
+
+--- 5) Copy engine cudaMemcpyAsync 416 KiB (pinned host <-> VRAM), both GPUs concurrently ---
+  memcpy D2H 416 KiB (pinned)                              mean= 15.50 us  (27.48 GB/s one-way)
+  memcpy H2D 416 KiB (pinned)                              mean= 16.70 us  (25.51 GB/s one-way)
+  memcpy D2H || H2D concurrently (separate pinned bufs)    mean= 36.84 us  (23.13 GB/s one-way)
+
+--- 6) 8-byte signal ping-pong (both ranks) ---
+  release.sys + acquire.sys ping-pong (RTT)                mean=  8.62 us
+  relaxed st.wt + ld.cg ping-pong (RTT)                    mean=  6.73 us
+
+--- 7) Baseline 416 KiB FP32 all-reduce (Basalt PUSH protocol, batch timing) ---
+  baseline all-reduce grid=8x256                           mean= 41.79 us
+  baseline all-reduce grid=16x256                          mean= 41.19 us
+  baseline all-reduce grid=16x512                          mean= 42.23 us
+  baseline 16x256 batch mean = 38.74 us (includes inter-kernel gap)
+  [rank 0] entry skew=5.41 | send=12.74 | wait=6.14 | sum=16.42 | internal span=35.30 us
+  [rank 1] entry skew=5.86 | send=12.35 | wait=6.02 | sum=16.22 | internal span=34.59 us
+
+--- 8) Chunked warp-specialized pipelined all-reduce prototype (batch timing, FP32 sum identical) ---
+  chunked G=1   512t                                       mean= 39.00 us
+  chunked G=2   512t                                       mean= 38.77 us
+  chunked G=4   512t                                       mean= 39.91 us
+  chunked G=8   512t                                       mean= 43.56 us
+  chunked G=16  512t                                       mean= 48.09 us
+  chunked G=1   1024t                                      mean= 42.51 us
+  chunked G=2   1024t                                      mean= 41.08 us
+  chunked G=4   1024t                                      mean= 40.37 us
+  chunked G=8   1024t                                      mean= 43.28 us
+  chunked G=16  1024t                                      mean= 47.47 us
+  exact-sum verification (40 epochs, varying payload, slot wrap) chunked G=4: PASS
+  exact-sum verification (40 epochs, varying payload, slot wrap) baseline 16x256: PASS
+
+--- 9) stq_dense_out_kernel replica (832 blocks x 128 thr = 16 rows x 6656 cols) ---
+  GPU0 out_kernel replica: alone=11.92 us  | with 16x1024 co-resident blocks=15.07 us (+26%)
+  GPU1 out_kernel replica: alone=9.06 us  | with 16x1024 co-resident blocks=12.00 us (+32%)
+
+DONE
