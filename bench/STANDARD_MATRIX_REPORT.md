@@ -76,3 +76,39 @@ GPU parity（`BASALT_MUSEGLIMMER_PACK` 指向 STQ 包）：
 | `museglimmer_draft_tensor` | 跳过 | 上游设定仅接受 NVFP4 包（`--tensor needs two CUDA devices and an NVFP4 pack`） |
 
 日志：`ctest_gpu_pack.log`、`ctest_18.log`、`E:/AI/basalt/work/rebased/ctest_cpu_final.log`。
+
+## 4. 与作者 PR #4358 详细对比
+
+可比性：命令参数完全一致（seed 7、conv/struct/prose、16K/65K、max-running 8、spec 16、vram-reserve 1024、vision、180 W、2×16 GB、无 P2P）。差异在**模型量化包与 KV 格式**：作者用 `Muse-Glimmer-1.5-30B-NVFP4.basalt` + `--kv nvfp4`（`dd14b657e`/`bfe949eee`），我们用 `STQ-3.00bpw-Attn3.50.basalt` + `--kv int8`（`b9128949` + STQ tensor + P1 + `99c4e97b`）。链路方面我们反而更好（双 Gen5 x8、AR 41 µs；作者 1×Gen5 x8 + 1×Gen4 x4 behind chipset）。
+
+### 4.1 绝对速度（作者 `--gpu 0,1` tensor ABBA 均值 vs 我们 port ABBA 均值）
+
+| 项目 | 作者 tensor | 我们 port (int8) | 我们 / 作者 | 每窗口耗时 作者→我们 |
+|---|---:|---:|---:|---|
+| conv | 137.85 tok/s | 118.15 tok/s | 85.7% | 29.21→33.41 ms（+14.4%） |
+| struct | 513.75 tok/s | 448.89 tok/s | 87.4% | 30.12→34.49 ms（+14.5%） |
+| prose | 102.55 tok/s | 84.50 tok/s | 82.4% | 29.02→33.25 ms（+14.6%） |
+| pp16384 | 4815.5 tok/s | 2012.8 tok/s | 41.8%（慢 2.39×） | — |
+| pp65536 | 3812.0 tok/s | 1815.7 tok/s | 47.6%（慢 2.10×） | — |
+
+每窗口耗时三项都稳定慢 14.4–14.6%，而我们的 PCIe 链路更好，因此差距来自 **STQ 权重包的计算内核比 NVFP4 重**，不是双卡通信。prose 的 tok/s 差距更大是因为每窗口采样 token 数 2.81 vs 作者 2.97（量化包/KV 不同导致生成轨迹不同）。prefill 慢 2.1–2.4× 同理，属 STQ prompt 路径而非 TP 通信；换 `--kv nvfp4` 每窗口只快 1.2–1.7%，补不上这个差距。
+
+### 4.2 各自相对自己 baseline 的收益（同口径）
+
+| 优化 | 作者 PR #4358 | 我们 |
+|---|---|---|
+| 真双卡 tensor vs 单卡 split | conv 1.76×、struct 1.57×、prose 1.99×、8 并发 1.62×；prompt 慢 3–11% | 全量质量套件（417 会话）墙钟 split 1316.5 s → tensor 914.8 s（1.44×） |
+| 候选词 head split / 相对前代 tensor | 相对 #3814 tensor：conv 1.19×、struct 1.24×、prose 1.28×、prompt 1.62–1.76× | 移植作者 `841d19ab75` 到 STQ 后，P1 → `99c4e97b` ABBA：conv +1.64%、struct +1.30%、prose +1.77%、pp16k −1.43%、pp65k +1.22% |
+
+### 4.3 质量（417 会话 / 322,164 行，`--kv int8 --spec 0`，对 BF16 参考）
+
+| | mean KLD | top-1 | PPL ratio |
+|---|---:|---:|---:|
+| 作者 NVFP4 包 tensor | 0.049240 ± 0.001202 | 93.0852% | 1.070621 |
+| 我们 STQ 3.00bpw 包 tensor | 0.113232 ± 0.003244 | 89.698% | 1.13425 |
+
+绝对 KLD 差距来自量化包本身（3.00bpw STQ vs NVFP4），不是引擎。同包内 tensor vs split 的 ΔKLD：作者 +0.000016 ± 0.000090，我们 −0.000162，均为双卡切分不改变分布级别。
+
+### 4.4 测试覆盖
+
+`ctest -L cpu`：作者 184/184（更新 head），我们 169/169（b912 分支测试集少 15 项），均全通过；`museglimmer_tensor_parity` 均 38 checks ok。作者额外跑了 Python 4431 passed、`kv_nvfp4_parity` 232 ok、`attn_decode_parity` 52 ok、`skip_resume` 15 ok；我们跑齐 attn/glue/stq_dense/stq_prompt、draft、batch_draft_tensor、kv_state，仅单卡 `batch_draft` 因桌面占 GPU0 差 83 MiB 被启动检查拒绝、`draft_tensor` 按上游限制只认 NVFP4 包而跳过。

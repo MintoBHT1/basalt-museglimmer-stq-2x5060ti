@@ -53,9 +53,11 @@ Using your exact benchmark command (`--seed 7 -t conv,struct,prose -p 16384,6553
 
 We also ran your `--kv nvfp4` on the STQ pack: it is ~1.2–1.7% faster per window than `--kv int8`, but on Muse Glimmer NVFP4 KV only compresses the 13 global layers while the 39 window rings stay fp16 (42.7 KiB/token vs int8's 27.6 KiB/token), and your own precision doc scores it worse against BF16 (KLD 0.0538 / 92.74% top-1 vs int8's 0.0493 / 93.09%), so we keep `--kv int8` for serving.
 
-Upstream tests on our port build: `ctest -L cpu` **169/169 pass**; `museglimmer_tensor_parity` (38 checks, incl. `--bench`), `museglimmer_attn_parity`, `museglimmer_glue_parity`, `museglimmer_stq_dense_parity`, `museglimmer_stq_prompt_parity`, `museglimmer_draft`, `museglimmer_batch_draft_tensor` and `museglimmer_kv_state` all pass with the STQ pack. Full detail, raw JSON, engine logs and test logs are in our benchmark bundle (`bench/STANDARD_MATRIX_REPORT.md`, available on request).
+Upstream tests on our port build: `ctest -L cpu` **169/169 pass**; `museglimmer_tensor_parity` (38 checks, incl. `--bench`), `museglimmer_attn_parity`, `museglimmer_glue_parity`, `museglimmer_stq_dense_parity`, `museglimmer_stq_prompt_parity`, `museglimmer_draft`, `museglimmer_batch_draft_tensor` and `museglimmer_kv_state` all pass with the STQ pack.
 
-Config, patches against `b9128949`, bilingual README (EN/ZH) and raw data: https://huggingface.co/MintoBHT/basalt-museglimmer-stq-tensor-2x5060ti (no weights).
+Side-by-side against your `--gpu 0,1` NVFP4 + `--kv nvfp4` tensor numbers (conv 137.85 / struct 513.75 / prose 102.55 tok/s, pp16k 4815 / pp65k 3812 tok/s): our STQ + `--kv int8` port reaches 85.7% / 87.4% / 82.4% of those decode rates (per-window 33.41 / 34.49 / 33.25 ms vs your 29.21 / 30.12 / 29.02 ms, a consistent +14.4–14.6%) and 41.8% / 47.6% on prefill. Our PCIe link is faster (2× Gen5 x8, AR 41 µs vs your Gen5 x8 + Gen4 x4 behind chipset), so the gap is the STQ pack's kernels rather than tensor parallelism. Full table, raw JSON, engine logs and test logs: https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti/blob/main/bench/STANDARD_MATRIX_REPORT.md
+
+Config, patches against `b9128949`, bilingual README (EN/ZH) and raw data: https://huggingface.co/MintoBHT/basalt-museglimmer-stq-tensor-2x5060ti and https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti (no weights).
 ```
 
 ## 中文对照（仅供参考）
@@ -109,7 +111,9 @@ mean KLD 配对差 `-0.000162`，远小于 `±0.0032` 误差棒；smoke（21 会
 
 另外用 STQ 包跑了你的 `--kv nvfp4`：每窗口比 `--kv int8` 快约 1.2–1.7%，但 Muse Glimmer 的 NVFP4 KV 只压 13 层全局、39 层窗口仍 fp16（42.7 KiB/token，int8 为 27.6），而你自己的精度文档对 BF16 的评分也更差（KLD 0.0538 / top-1 92.74% vs int8 的 0.0493 / 93.09%），所以服务侧仍保留 `--kv int8`。
 
-上游测试：port 构建上 `ctest -L cpu` **169/169 全通过**；`museglimmer_tensor_parity`（38 checks，含 `--bench`）、`museglimmer_attn_parity`、`museglimmer_glue_parity`、`museglimmer_stq_dense_parity`、`museglimmer_stq_prompt_parity`、`museglimmer_draft`、`museglimmer_batch_draft_tensor`、`museglimmer_kv_state` 在 STQ 包下全部通过。完整数据、原始 JSON、引擎日志与测试日志见我们的基准包 `bench/STANDARD_MATRIX_REPORT.md`（需要可补传到 HF 仓）。
+上游测试：port 构建上 `ctest -L cpu` **169/169 全通过**；`museglimmer_tensor_parity`（38 checks，含 `--bench`）、`museglimmer_attn_parity`、`museglimmer_glue_parity`、`museglimmer_stq_dense_parity`、`museglimmer_stq_prompt_parity`、`museglimmer_draft`、`museglimmer_batch_draft_tensor`、`museglimmer_kv_state` 在 STQ 包下全部通过。
 
-配置、针对 `b9128949` 的补丁、双语 README（EN/ZH）与原始数据：https://huggingface.co/MintoBHT/basalt-museglimmer-stq-tensor-2x5060ti （不含权重）。
+与你 `--gpu 0,1` 的 NVFP4 + `--kv nvfp4` tensor 数字（conv 137.85 / struct 513.75 / prose 102.55 tok/s，pp16k 4815 / pp65k 3812 tok/s）并排比较：我们的 STQ + `--kv int8` port 达到 decode 速度的 85.7% / 87.4% / 82.4%（每窗口 33.41 / 34.49 / 33.25 ms vs 你的 29.21 / 30.12 / 29.02 ms，稳定慢 14.4–14.6%），prefill 为 41.8% / 47.6%。我们的 PCIe 链路更强（双 Gen5 x8、AR 41 µs；你是一条 Gen5 x8 + 一条芯片组后 Gen4 x4），因此差距来自 STQ 包的计算内核，而不是双卡张量并行。完整对比表、原始 JSON、引擎日志与测试日志：https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti/blob/main/bench/STANDARD_MATRIX_REPORT.md
+
+配置、针对 `b9128949` 的补丁、双语 README（EN/ZH）与原始数据：https://huggingface.co/MintoBHT/basalt-museglimmer-stq-tensor-2x5060ti 与 https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti （不含权重）。
 ```
