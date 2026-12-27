@@ -20,6 +20,8 @@ tags:
 - **硬件**：2 × NVIDIA GeForce RTX 5060 Ti 16 GB，**两条槽都跑 PCIe 5.0 x8**；Ryzen 7 9700X；铭瑄 MS-iCraft B850 AIGA（BIOS E2.4D）；Windows 11 Pro；驱动 610.88
 - **模型**：`Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt`（STQ_PAIR1，h128 / 32Q / 2KV → GQA 16 / SWA 2048）
 - **GitHub 分支（代码）**：<https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor>（基于上游 PR #4358，3 个提交，见下）
+- **GitHub 分享仓库（配置/补丁/数据）**：<https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti>
+- **验证状态**：本仓库补丁对应的 `clean` 分支已在本机（Windows/CUDA 12.8）重新 clean build，并通过三项贪心 bit-exact（`5dd272b4f316` / `19581e27de7c` / `0daadf7a5631`）、`--max-running 2` 双并发和冒烟请求；当前生产 bat 指向该 clean 构建。
 
 ## 1. 我们提交了什么
 
