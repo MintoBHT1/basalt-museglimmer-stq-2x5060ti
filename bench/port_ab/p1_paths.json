@@ -1,0 +1,588 @@
+{
+ "greedy_short": {
+  "id": "chatcmpl-36ac28279cb042ff8efe864d",
+  "object": "chat.completion",
+  "created": 1798387842,
+  "model": "muse393",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "Paris",
+     "reasoning_content": "We need\n\nI have thought about this long enough; time to give my answer."
+    },
+    "finish_reason": "stop"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 157,
+   "completion_tokens": 28,
+   "total_tokens": 185,
+   "prompt_tokens_details": {
+    "cached_tokens": 0
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 18,
+    "reasoning_wrap_up": "budget"
+   }
+  },
+  "timings": {
+   "cache_n": 0,
+   "prompt_n": 157,
+   "prompt_ms": 273.7,
+   "prompt_per_token_ms": 1.743,
+   "prompt_per_second": 573.6,
+   "predicted_n": 28,
+   "predicted_ms": 192.5,
+   "predicted_per_token_ms": 27.5,
+   "predicted_per_second": 36.4,
+   "read_ms": 130.5,
+   "read_per_second": 168.6,
+   "decode_windows": 4,
+   "decode_window_tokens": 7,
+   "draft_n": 15,
+   "draft_n_accepted": 6
+  }
+ },
+ "seed_topk20": {
+  "id": "chatcmpl-57050b06fae24686861756ad",
+  "object": "chat.completion",
+  "created": 1798387842,
+  "model": "muse393",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "Paris",
+     "reasoning_content": "We need to respond? The user says: \"The capital of France is\"\n\nWe need to complete? Probably answer: Paris.\n\nBut\n\nI have thought about this long enough; time to give my answer."
+    },
+    "finish_reason": "stop"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 157,
+   "completion_tokens": 53,
+   "total_tokens": 210,
+   "prompt_tokens_details": {
+    "cached_tokens": 155
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 43,
+    "reasoning_wrap_up": "budget"
+   }
+  },
+  "timings": {
+   "cache_n": 155,
+   "prompt_n": 2,
+   "prompt_ms": 125.5,
+   "prompt_per_token_ms": 62.75,
+   "prompt_per_second": 15.9,
+   "predicted_n": 53,
+   "predicted_ms": 354.8,
+   "predicted_per_token_ms": 11.088,
+   "predicted_per_second": 90.2,
+   "read_ms": 130.1,
+   "read_per_second": 169.1,
+   "decode_windows": 10,
+   "decode_window_tokens": 32,
+   "draft_n": 90,
+   "draft_n_accepted": 24
+  }
+ },
+ "seed_topk64": {
+  "id": "chatcmpl-edd87ff6d429427987a83278",
+  "object": "chat.completion",
+  "created": 1798387843,
+  "model": "muse393",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "Paris",
+     "reasoning_content": "We need to respond? The user says: \"The capital of France is\"\n\nWe need to complete? Probably answer: Paris.\n\nBut\n\nI have thought about this long enough; time to give my answer."
+    },
+    "finish_reason": "stop"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 157,
+   "completion_tokens": 53,
+   "total_tokens": 210,
+   "prompt_tokens_details": {
+    "cached_tokens": 156
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 43,
+    "reasoning_wrap_up": "budget"
+   }
+  },
+  "timings": {
+   "cache_n": 156,
+   "prompt_n": 1,
+   "prompt_ms": 0.9,
+   "prompt_per_token_ms": 0.9,
+   "prompt_per_second": 1111.1,
+   "predicted_n": 53,
+   "predicted_ms": 365.6,
+   "predicted_per_token_ms": 11.425,
+   "predicted_per_second": 87.5,
+   "read_ms": 133.3,
+   "read_per_second": 165.0,
+   "decode_windows": 10,
+   "decode_window_tokens": 32,
+   "draft_n": 90,
+   "draft_n_accepted": 24
+  }
+ },
+ "seed_wide100": {
+  "id": "chatcmpl-4f03faccb625412a81eaf4d1",
+  "object": "chat.completion",
+  "created": 1798387844,
+  "model": "muse393",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": "Paris",
+     "reasoning_content": "We need to respond? The user says: \"The capital of France is\"\n\nWe need to complete? Probably answer: Paris.\n\nBut\n\nI have thought about this long enough; time to give my answer."
+    },
+    "finish_reason": "stop"
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 157,
+   "completion_tokens": 53,
+   "total_tokens": 210,
+   "prompt_tokens_details": {
+    "cached_tokens": 156
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 43,
+    "reasoning_wrap_up": "budget"
+   }
+  },
+  "timings": {
+   "cache_n": 156,
+   "prompt_n": 1,
+   "prompt_ms": 0.8,
+   "prompt_per_token_ms": 0.8,
+   "prompt_per_second": 1250.0,
+   "predicted_n": 53,
+   "predicted_ms": 390.6,
+   "predicted_per_token_ms": 12.206,
+   "predicted_per_second": 81.9,
+   "read_ms": 127.0,
+   "read_per_second": 173.2,
+   "decode_windows": 10,
+   "decode_window_tokens": 32,
+   "draft_n": 90,
+   "draft_n_accepted": 24
+  }
+ },
+ "logprobs": {
+  "id": "chatcmpl-ca32d6021d51471aba3bec86",
+  "object": "chat.completion",
+  "created": 1798387844,
+  "model": "muse393",
+  "choices": [
+   {
+    "index": 0,
+    "message": {
+     "role": "assistant",
+     "content": null,
+     "reasoning_content": "We need to respond."
+    },
+    "finish_reason": "length",
+    "logprobs": {
+     "content": [],
+     "reasoning_content": [
+      {
+       "token": "We",
+       "logprob": -0.39133,
+       "bytes": [
+        87,
+        101
+       ],
+       "top_logprobs": [
+        {
+         "token": "We",
+         "logprob": -0.39133,
+         "bytes": [
+          87,
+          101
+         ]
+        },
+        {
+         "token": "The",
+         "logprob": -1.300229,
+         "bytes": [
+          84,
+          104,
+          101
+         ]
+        },
+        {
+         "token": "User",
+         "logprob": -3.924969,
+         "bytes": [
+          85,
+          115,
+          101,
+          114
+         ]
+        },
+        {
+         "token": "Capital",
+         "logprob": -5.424863,
+         "bytes": [
+          67,
+          97,
+          112,
+          105,
+          116,
+          97,
+          108
+         ]
+        },
+        {
+         "token": "Probably",
+         "logprob": -5.543082,
+         "bytes": [
+          80,
+          114,
+          111,
+          98,
+          97,
+          98,
+          108,
+          121
+         ]
+        }
+       ]
+      },
+      {
+       "token": " need",
+       "logprob": -0.023373,
+       "bytes": [
+        32,
+        110,
+        101,
+        101,
+        100
+       ],
+       "top_logprobs": [
+        {
+         "token": " need",
+         "logprob": -0.023373,
+         "bytes": [
+          32,
+          110,
+          101,
+          101,
+          100
+         ]
+        },
+        {
+         "token": " have",
+         "logprob": -3.897668,
+         "bytes": [
+          32,
+          104,
+          97,
+          118,
+          101
+         ]
+        },
+        {
+         "token": " must",
+         "logprob": -6.738181,
+         "bytes": [
+          32,
+          109,
+          117,
+          115,
+          116
+         ]
+        },
+        {
+         "token": " should",
+         "logprob": -8.620219,
+         "bytes": [
+          32,
+          115,
+          104,
+          111,
+          117,
+          108,
+          100
+         ]
+        },
+        {
+         "token": " respond",
+         "logprob": -8.849075,
+         "bytes": [
+          32,
+          114,
+          101,
+          115,
+          112,
+          111,
+          110,
+          100
+         ]
+        }
+       ]
+      },
+      {
+       "token": " to",
+       "logprob": -0.295443,
+       "bytes": [
+        32,
+        116,
+        111
+       ],
+       "top_logprobs": [
+        {
+         "token": " to",
+         "logprob": -0.295443,
+         "bytes": [
+          32,
+          116,
+          111
+         ]
+        },
+        {
+         "token": " answer",
+         "logprob": -2.173892,
+         "bytes": [
+          32,
+          97,
+          110,
+          115,
+          119,
+          101,
+          114
+         ]
+        },
+        {
+         "token": " respond",
+         "logprob": -2.283623,
+         "bytes": [
+          32,
+          114,
+          101,
+          115,
+          112,
+          111,
+          110,
+          100
+         ]
+        },
+        {
+         "token": " interpret",
+         "logprob": -4.682628,
+         "bytes": [
+          32,
+          105,
+          110,
+          116,
+          101,
+          114,
+          112,
+          114,
+          101,
+          116
+         ]
+        },
+        {
+         "token": " determine",
+         "logprob": -5.021415,
+         "bytes": [
+          32,
+          100,
+          101,
+          116,
+          101,
+          114,
+          109,
+          105,
+          110,
+          101
+         ]
+        }
+       ]
+      },
+      {
+       "token": " respond",
+       "logprob": -0.624549,
+       "bytes": [
+        32,
+        114,
+        101,
+        115,
+        112,
+        111,
+        110,
+        100
+       ],
+       "top_logprobs": [
+        {
+         "token": " respond",
+         "logprob": -0.624549,
+         "bytes": [
+          32,
+          114,
+          101,
+          115,
+          112,
+          111,
+          110,
+          100
+         ]
+        },
+        {
+         "token": " answer",
+         "logprob": -1.070149,
+         "bytes": [
+          32,
+          97,
+          110,
+          115,
+          119,
+          101,
+          114
+         ]
+        },
+        {
+         "token": " interpret",
+         "logprob": -3.701612,
+         "bytes": [
+          32,
+          105,
+          110,
+          116,
+          101,
+          114,
+          112,
+          114,
+          101,
+          116
+         ]
+        },
+        {
+         "token": " parse",
+         "logprob": -4.088011,
+         "bytes": [
+          32,
+          112,
+          97,
+          114,
+          115,
+          101
+         ]
+        },
+        {
+         "token": " understand",
+         "logprob": -4.380759,
+         "bytes": [
+          32,
+          117,
+          110,
+          100,
+          101,
+          114,
+          115,
+          116,
+          97,
+          110,
+          100
+         ]
+        }
+       ]
+      },
+      {
+       "token": ".",
+       "logprob": -0.286654,
+       "bytes": [
+        46
+       ],
+       "top_logprobs": [
+        {
+         "token": ".",
+         "logprob": -0.286654,
+         "bytes": [
+          46
+         ]
+        },
+        {
+         "token": "?",
+         "logprob": -1.510823,
+         "bytes": [
+          63
+         ]
+        },
+        {
+         "token": " to",
+         "logprob": -3.944273,
+         "bytes": [
+          32,
+          116,
+          111
+         ]
+        },
+        {
+         "token": ".\n\n",
+         "logprob": -5.649963,
+         "bytes": [
+          46,
+          10,
+          10
+         ]
+        },
+        {
+         "token": ":",
+         "logprob": -6.081038,
+         "bytes": [
+          58
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "usage": {
+   "prompt_tokens": 157,
+   "completion_tokens": 8,
+   "total_tokens": 165,
+   "prompt_tokens_details": {
+    "cached_tokens": 156
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 5
+   }
+  },
+  "timings": {
+   "cache_n": 156,
+   "prompt_n": 1,
+   "prompt_ms": 0.9,
+   "prompt_per_token_ms": 0.9,
+   "prompt_per_second": 1111.1,
+   "predicted_n": 8,
+   "predicted_ms": 76.6,
+   "predicted_per_token_ms": 9.575,
+   "predicted_per_second": 104.4,
+   "read_ms": 0.0,
+   "read_per_second": null,
+   "decode_windows": 2,
+   "decode_window_tokens": 8,
+   "draft_n": 15,
+   "draft_n_accepted": 6
+  }
+ }
+}
