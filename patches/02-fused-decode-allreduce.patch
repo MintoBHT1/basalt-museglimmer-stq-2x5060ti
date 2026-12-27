@@ -1,8 +1,8 @@
 diff --git a/include/basalt/kernels/tp_allreduce.hpp b/include/basalt/kernels/tp_allreduce.hpp
-index e10f996..af2d445 100644
+index 29dede0..51f4a0f 100644
 --- a/include/basalt/kernels/tp_allreduce.hpp
 +++ b/include/basalt/kernels/tp_allreduce.hpp
-@@ -121,6 +121,22 @@ bool tp_sync_recover(TpSync pair[2], int wait_ms, std::string& err);
+@@ -126,6 +126,22 @@ bool tp_sync_recover(TpSync pair[2], int wait_ms, std::string& err);
  /// more than the inbox holds goes in inbox-sized pieces.
  void tp_allreduce_f32(const float* in_local, float* out, int n_elems, const TpSync& sync, void* stream);
  
@@ -26,7 +26,7 @@ index e10f996..af2d445 100644
  inline constexpr int kTpAllmaxMax = 64;
  
 diff --git a/src/kernels/cuda/tp_allreduce.cu b/src/kernels/cuda/tp_allreduce.cu
-index 6d70e26..3c45ae6 100644
+index 23faf75..fe982e8 100644
 --- a/src/kernels/cuda/tp_allreduce.cu
 +++ b/src/kernels/cuda/tp_allreduce.cu
 @@ -1,6 +1,7 @@
@@ -296,7 +296,7 @@ index 6d70e26..3c45ae6 100644
  struct TpDmaBarrier {
      // Separate cache lines per rank avoid false sharing between the two host threads across the three rendezvous
      // (`sent`, `posted`, `summed`) of each sliced prompt all-reduce epoch.
-@@ -714,6 +967,33 @@ void tp_allreduce_f32(const float* in_local, float* out, int n_elems, const TpSy
+@@ -724,6 +977,33 @@ void tp_allreduce_f32(const float* in_local, float* out, int n_elems, const TpSy
      }
  }
  

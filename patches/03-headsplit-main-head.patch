@@ -15,7 +15,7 @@ index 710c4f9..fbcd33c 100644
  // ---- two-card tensor-parallel exchange (kernels/tp_allreduce.cu) ------------------------------------------------------
  
 diff --git a/src/models/museglimmer/kernels/glue.cu b/src/models/museglimmer/kernels/glue.cu
-index 5fb4871..9564282 100644
+index 5fe1575..d145095 100644
 --- a/src/models/museglimmer/kernels/glue.cu
 +++ b/src/models/museglimmer/kernels/glue.cu
 @@ -278,12 +278,13 @@ __global__ void __launch_bounds__(kEndThreads) ffn_end_kernel(FfnEnd f, int widt
@@ -58,10 +58,10 @@ index 5fb4871..9564282 100644
  }
  
 diff --git a/src/models/museglimmer/model.cpp b/src/models/museglimmer/model.cpp
-index 3932a88..7304f3a 100644
+index 28cdedd..936eca2 100644
 --- a/src/models/museglimmer/model.cpp
 +++ b/src/models/museglimmer/model.cpp
-@@ -390,15 +390,30 @@ model::Result MuseGlimmerModel::plan(const model::LoadRequest& req, core::LoadPl
+@@ -396,15 +396,30 @@ model::Result MuseGlimmerModel::plan(const model::LoadRequest& req, core::LoadPl
      };
      const auto load_embd = [&] { return load_vocab("token_embd", reads, file, embd_, placement.map_embd_host); };
      if (!defer_embd && !load_embd()) return fail(err);
@@ -94,10 +94,10 @@ index 3932a88..7304f3a 100644
      if (req.draft && g.draft.layers > 0 && !load_drafter(head_reads, head_file, err)) return fail(err);
      // the window layers' rotary tables for the longest context the model takes (a global layer rotates nothing), on
 diff --git a/src/models/museglimmer/model.hpp b/src/models/museglimmer/model.hpp
-index cfd17ee..49347e6 100644
+index f03d4e8..e32106a 100644
 --- a/src/models/museglimmer/model.hpp
 +++ b/src/models/museglimmer/model.hpp
-@@ -246,7 +246,12 @@ public:
+@@ -252,7 +252,12 @@ public:
      const Mat& embedding() const { return embd_; }            ///< [vocab_rows][n_embd], NVFP4 or MXFP8 (Pack::mx8)
      const Mat& head() const { return head_; }                 ///< [vocab_rows][n_embd], the same
      const Mat& draft_head1() const { return draft_head1_; }   ///< [tensor] card 1's rows of the drafts' head (tensor.hpp), else empty
@@ -110,7 +110,7 @@ index cfd17ee..49347e6 100644
      KvType kv_type() const { return kv_; }
      bool kv_host_vmm() const { return kv_host_vmm_; }
      bool layer_host_vmm(int l) const {
-@@ -361,6 +366,8 @@ private:
+@@ -368,6 +373,8 @@ private:
      Mat draft_head1_;                        ///< [tensor] the head's rows from draft_head_rows0 on, on card 1: its share of the drafts' head
      std::unique_ptr<DraftWeights> draft_;
      float* output_norm_ = nullptr;
@@ -120,10 +120,10 @@ index cfd17ee..49347e6 100644
      RopeTab rope_full_;
      adapter::Bank bank_;
 diff --git a/src/models/museglimmer/session_internal.hpp b/src/models/museglimmer/session_internal.hpp
-index deaab8c..6ab3290 100644
+index cc69916..c932a12 100644
 --- a/src/models/museglimmer/session_internal.hpp
 +++ b/src/models/museglimmer/session_internal.hpp
-@@ -336,7 +336,9 @@ private:
+@@ -371,7 +371,9 @@ private:
      // a card's part of a window: its rows in, layer after layer, and the main card's head
      void tensor_begin(int rank, int rows);
      void tensor_layer(int l, int rank, int rows, bool tree);
@@ -135,10 +135,10 @@ index deaab8c..6ab3290 100644
      bool tensor_window(int rows, int head, float* logits, uint64_t shape, std::string& err, bool tree = false);
      void tensor_prompt(const int32_t* tokens, const float* rows, int n, int64_t pos0, int lane = 0);
 diff --git a/src/models/museglimmer/tensor.cpp b/src/models/museglimmer/tensor.cpp
-index 3bd598d..66b0edc 100644
+index bd971ef..bb68eb7 100644
 --- a/src/models/museglimmer/tensor.cpp
 +++ b/src/models/museglimmer/tensor.cpp
-@@ -55,6 +55,12 @@ int64_t draft_head_rows0(const Geometry& g) {
+@@ -61,6 +61,12 @@ int64_t draft_head_rows0(const Geometry& g) {
      return (int64_t) ((nc + 1) / 2 + nc / 64) * kC;
  }
  
@@ -151,7 +151,7 @@ index 3bd598d..66b0edc 100644
  bool draft_mlp_shared(const Geometry& g) {
      const int64_t half = g.draft.n_ff / 2;
      return g.draft.layers > 0 && half % 256 == 0 && kernels::nvfp4p::fits(half, g.n_embd) && kernels::nvfp4p::fits(g.n_embd, half);
-@@ -480,6 +486,8 @@ model::Result MuseGlimmerModel::tensor_fit(int64_t want, uint64_t vision_extra,
+@@ -486,6 +492,8 @@ model::Result MuseGlimmerModel::tensor_fit(int64_t want, uint64_t vision_extra,
      const int rows = verify_rows();
      const int wr = std::max(rows, museglimmer::window_rows(n_sess));
      const uint64_t asked = main_reserve(flags_);
@@ -160,16 +160,16 @@ index 3bd598d..66b0edc 100644
      const uint64_t reserve = asked > vision_modules ? asked - vision_modules : 0;   // [vision] staging leaves on card 0
      const uint64_t gran = core::vmm::supported() ? core::vmm::granularity() : 0;
      if (flags_.kv_floor != 0 && gran == 0)
-@@ -503,7 +511,7 @@ model::Result MuseGlimmerModel::tensor_fit(int64_t want, uint64_t vision_extra,
+@@ -509,7 +517,7 @@ model::Result MuseGlimmerModel::tensor_fit(int64_t want, uint64_t vision_extra,
          const uint64_t own = lane_bytes(g, has_drafter()) +
-                              (c == 0 ? shared_bytes(g, 0, kv_, n_sess, has_drafter(), pack_.has_stq, pack_.mx8, rows) + kSessionOwn
+                              (c == 0 ? main_shared_bytes(g, 0, kv_, n_sess, has_drafter(), pack_.has_stq, pack_.mx8, rows) + kSessionOwn
                                       : later_card_bytes(g, n_sess, has_drafter(), pack_.has_stq, pack_.mx8, wr, 0, 0, 0) + kCardSlack +
 -                                           (has_drafter() ? draft_head_bytes1(g, wr) : 0));
 +                                           (has_drafter() ? draft_head_bytes1(g, wr) : 0) + head1_buf);
          const uint64_t need = own + spare + shape.plan.conv(want);
          if (need > free_b) {
              const std::string& label = flags_.gpus.cards[(size_t) c].label;
-@@ -568,6 +576,8 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
+@@ -574,6 +582,8 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
      }
  
      uint64_t sharded_layer_w = 0, replicated_norm_w = 0, main_only_w = 0, draft1_w = 0;
@@ -178,7 +178,7 @@ index 3bd598d..66b0edc 100644
      for (const auto& [name, t] : pack.tensors) {
          if (name.starts_with("dflash.")) {
              if (name.find(".ffn_gate.") != std::string::npos || name.find(".ffn_up.") != std::string::npos || name.find(".ffn_down.") != std::string::npos)
-@@ -594,6 +604,8 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
+@@ -600,6 +610,8 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
                  if (sh != 0) sharded_layer_w += core::cuda_malloc_bytes(sh);
                  else replicated_norm_w += core::cuda_malloc_bytes(t.bytes);
              }
@@ -187,7 +187,7 @@ index 3bd598d..66b0edc 100644
          } else {
              main_only_w += core::cuda_malloc_bytes(t.type == kTypeBF16 ? t.bytes * 2 : t.bytes);
          }
-@@ -602,6 +614,8 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
+@@ -608,6 +620,8 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
      if (drafter) main_only_w += drafter_card_bytes(pack) - draft1_w;
      const int64_t head0 = drafter ? draft_head_rows0(g) : 0;
      const uint64_t head1_w = head0 > 0 ? core::cuda_malloc_bytes(kernels::nvfp4p::bytes(g.vocab_rows() - head0, g.n_embd)) : 0;
@@ -196,9 +196,9 @@ index 3bd598d..66b0edc 100644
      const uint64_t rope_w = core::cuda_malloc_bytes((uint64_t) rope_lo_floats(g.hd) * 4) +
                              core::cuda_malloc_bytes((uint64_t) rope_hi_floats(g.hd, want) * 4);
  
-@@ -616,7 +630,7 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
+@@ -622,7 +636,7 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
          c.reserve = i == 0 ? reserve + vision_room(pack, ask.req.vision, drafter) : kSplitMargin;
-         c.workspace = lane_bytes(g, drafter) + (i == 0 ? shared_bytes(g, 0, kv, n_sess, drafter, pack.has_stq, pack.mx8, rows)
+         c.workspace = lane_bytes(g, drafter) + (i == 0 ? main_shared_bytes(g, 0, kv, n_sess, drafter, pack.has_stq, pack.mx8, rows)
                                                        : later_card_bytes(g, n_sess, drafter, pack.has_stq, pack.mx8, wr, 0, 0, 0) +
 -                                                            (drafter ? draft_head_bytes1(g, wr) : 0));
 +                                                            (drafter ? draft_head_bytes1(g, wr) : 0) + head1_buf);

@@ -23,12 +23,12 @@ This repository contains **no model weights**. It shares a tested configuration,
 `Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt`
 on two 16 GB GPUs.
 
-- **Engine**: Basalt v0.11.0 (source based on `jesdga95/basalt` PR #4358's `glimmer-tensor-exchange`, snapshot `ec81fa8223917b2872ca833ee140957e45f5faee`)
+- **Engine**: Basalt v0.11.0 (source based on `jesdga95/basalt` PR #4358's `glimmer-tensor-exchange`, rebased onto head `b91289499a384f0ea87d7157f01f1d6e4141151e`; the A/B tables in section 3 were measured on the earlier snapshot `ec81fa8223917b2872ca833ee140957e45f5faee`)
 - **Hardware**: 2 × NVIDIA GeForce RTX 5060 Ti 16 GB, **both slots running PCIe 5.0 x8**; Ryzen 7 9700X; MAXSUN MS-iCraft B850 AIGA (BIOS E2.4D); Windows 11 Pro; driver 610.88
 - **Model**: `Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt` (STQ_PAIR1, h128 / 32Q / 2KV → GQA 16 / SWA 2048)
-- **GitHub branch (code)**: <https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor> (3 commits on top of upstream PR #4358, see below)
+- **GitHub branch (code)**: <https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor> (3 commits on top of PR #4358 head `b9128949`, see below)
 - **GitHub share repo (config / patches / data)**: <https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti>
-- **Verification status**: the patches in this repo were rebuilt clean on this machine (Windows / CUDA 12.8) and passed three greedy bit-exact checks (`5dd272b4f316` / `19581e27de7c` / `0daadf7a5631`), `--max-running 2` concurrent requests and a smoke request; the current production bat points at that clean build.
+- **Verification status**: the branch was rebased onto PR #4358 head `b9128949` (current main merged) and rebuilt clean on this machine (Windows / CUDA 12.8). It passes the three greedy bit-exact checks, `--max-running 2` concurrent requests and a quality-suite smoke run (details in 3.4). The production bat still points at the earlier clean build based on `ec81fa82`.
 
 ## 1. What we ship
 
@@ -36,9 +36,9 @@ Upstream PR #4358 implements two-card tensor mode for regular NVFP4, but **STQ_P
 
 | Commit | What it does | Correctness | Measured gain |
 |---|---|---|---|
-| `a01dfa1c` `museglimmer: STQ_PAIR1 packs in two-card tensor mode` | Shards STQ_PAIR1 dense layers across both cards (qgkv bands, gate/up row halves, K halves of attn_output/ffn_down); prompt chunks run on both cards in parallel (O/down partial sums go through the engine's existing packed prompt collective + `tp_allreduce`); decode windows exchange FP32 partial sums via `tp_allreduce_f32` | greedy output matches the old tensor path | makes STQ packs runnable under `--gpu-mode tensor` (previously single-card / split only) |
-| `49f023dc` `museglimmer: fuse the decode all-reduce with add_norm_pack and ffn_end` (P1) | Fuses each layer's two "all-reduce → tiny epilogue kernel" pairs into one fixed small-grid kernel: protocol unchanged, epilogue replicates `glue.cu` per-row thread layout / sum tree / rounding, partial sums stay in registers instead of being written back to an FP32 buffer | **bit-exact** (greedy sha256 identical) | +0.3%–0.7% depending on link/load; at Gen5 **+0.36% prose / +0.32% code** |
-| `6746790b` `museglimmer: score the main head on both cards` (Head Split) | Splits the main LM head contiguously: card 0 scores rows `[0, 104448)` (816×128); card 1 reuses the `[104448, 202112)` rows it already holds for the drafter (zero extra weights); card 1's output is softcapped in place → D2H to pinned staging → card 0 2D-H2D into the second half of logits columns; final norm runs on both cards with each loading `output_norm` | **bit-exact** (logits identical to P1, greedy sha256 identical) | **+1.18% code / +1.31% prose** (ABBA, 12 samples) |
+| `648626e` `museglimmer: STQ_PAIR1 packs in two-card tensor mode` | Shards STQ_PAIR1 dense layers across both cards (qgkv bands, gate/up row halves, K halves of attn_output/ffn_down); prompt chunks run on both cards in parallel (O/down partial sums go through the engine's existing packed prompt collective + `tp_allreduce`); decode windows exchange FP32 partial sums via `tp_allreduce_f32` | greedy output matches the old tensor path | makes STQ packs runnable under `--gpu-mode tensor` (previously single-card / split only) |
+| `2ac1b9c` `museglimmer: fuse the decode all-reduce with add_norm_pack and ffn_end` (P1) | Fuses each layer's two "all-reduce → tiny epilogue kernel" pairs into one fixed small-grid kernel: protocol unchanged, epilogue replicates `glue.cu` per-row thread layout / sum tree / rounding, partial sums stay in registers instead of being written back to an FP32 buffer | **bit-exact** (greedy sha256 identical) | +0.3%–0.7% depending on link/load; at Gen5 **+0.36% prose / +0.32% code** |
+| `52bfd8d` `museglimmer: score the main head on both cards` (Head Split) | Splits the main LM head contiguously: card 0 scores rows `[0, 104448)` (816×128); card 1 reuses the `[104448, 202112)` rows it already holds for the drafter (zero extra weights); card 1's output is softcapped in place → D2H to pinned staging → card 0 2D-H2D into the second half of logits columns; final norm runs on both cards with each loading `output_norm` | **bit-exact** (logits identical to P1, greedy sha256 identical) | **+1.18% code / +1.31% prose** (ABBA, 12 samples) |
 
 > A fourth experiment S3 ("two-stage beside overlap of MLP down-proj") was functional and bit-exact but regressed: −0.7% on Gen4, −0.2~−0.3% on Gen5, so it is **not included in the patches/branch** (`out_kernel` is only ~8–12 µs vs ~20 µs of transfer, so there is no gain and it is net negative). It only exists in local switch-gated test builds and was dropped from the upstream patches.
 
@@ -114,13 +114,27 @@ Per-pass direction agrees:
 - Head Split main head: +1.2–1.3% (bit-exact)
 - **On 2×RTX 5060 Ti (no P2P, so traffic must bounce through host memory), the hard floor for 104 × 416 KiB-per-card all-reduces is ~30–31 µs each; we are close to the practical ceiling of this link generation.**
 
+### 3.4 Rebase validation on PR #4358 head `b9128949`
+
+| Check | Result |
+|---|---|
+| Base | PR #4358 head `b91289499a38` (2026-12-27), current main `8f809276` merged (304 upstream commits since `ec81fa82`) |
+| Rebase changes | context-only in `prompt.hpp` (new `forward` signature) and `tensor.cpp` (renamed `shared_bytes` -> `main_shared_bytes`); no semantic changes |
+| Build | clean rebuild, Windows / CUDA 12.8 (local compatibility hacks not in patches) |
+| Greedy bit-exact | `5dd272b4f316` / `19581e27de7c` / `0daadf7a5631` all equal |
+| `--max-running 2` concurrent | both responses `5dd272b4f316` |
+| Quality-suite smoke (21 conv / 20,894 rows, `--kv int8 --spec 0`) | split mean KLD `0.119382 ± 0.012957`; tensor `0.119009 ± 0.012992`; Δ `-0.000373` (well inside the error bar) |
+| Engine log | `STQ_PAIR1 tensor-sharded across 2 cards`, `layers 0-51 (tensor shard 0/2)` and `shard 1/2`, `STQ all-reduce over host memory` |
+
+Raw JSON and logs: `bench/newhead/`. The A/B throughput tables in 3.1–3.2 were measured on `ec81fa82`; throughput on `b9128949` has not been re-benchmarked yet. Upstream also asked for a full quality-suite or KLD run of the STQ tensor path against split/one-card; the smoke run above is the first step (a full run takes about 35–40 minutes on this box).
+
 ## 4. How to apply the patches
 
 ```bash
 # Fetch PR #4358's glimmer-tensor-exchange (the snapshot this work is based on)
 git clone https://github.com/Anonym0usWork1221/basalt.git
 cd basalt
-git checkout ec81fa8223917b2872ca833ee140957e45f5faee
+git checkout b91289499a384f0ea87d7157f01f1d6e4141151e
 
 git apply /path/to/patches/01-stq-pair1-tensor-mode.patch
 git apply /path/to/patches/02-fused-decode-allreduce.patch
@@ -137,7 +151,7 @@ git checkout FETCH_HEAD
 
 - Upstream `CONTRIBUTING.md` requires a single fast path and **forbids environment-variable switches**, so the patches here contain **no** `BASALT_NO_HEAD_SPLIT` / `BASALT_NO_FUSED_*` / `BASALT_NO_BESIDE` env switches; those are bisect-debug switches in local Windows A/B test builds, not part of the submitted code.
 - Local Windows builds use **CUDA 12.8** (upstream defaults to CUDA 13.0.2); to compile under CUDA 12.8 our local source tree carries 3 unrelated compatibility hacks (`vmm.cpp` CUDA 13 attribute constant, `window_gemm.cuh` 256-bit load downgraded to two 16B loads, `release.yml` CUDA version). These are **not in the patches/branch**; on upstream, use its official CUDA 13 toolchain. On Windows, after changing public headers (`model.hpp`/`kernels.hpp`) you must rebuild with `--clean-first`, otherwise ninja's incomplete header deps produce a stale ABI (startup hangs in planning).
-- The patches should apply cleanly to `ec81fa82`; if PR #4358 has moved to a later head, a small context rebase in `model.cpp` / `tensor.cpp` / `prompt.cpp` may be needed (we are based on `ec81fa82`).
+- The patches are rebased onto PR #4358 head `b9128949` (2026-12-27, with `ec81fa82` as the earlier base); if #4358 moves again, a small context rebase in `prompt.hpp` / `tensor.cpp` / `tensor_forward.cpp` may be needed.
 
 ## 5. Files
 
@@ -150,6 +164,7 @@ patches/01-stq-pair1-tensor-mode.patch   # STQ tensor two-card support (+0.4k li
 patches/02-fused-decode-allreduce.patch  # P1 fused decode all-reduce (bit-exact)
 patches/03-headsplit-main-head.patch     # main LM head split across both cards (bit-exact)
 bench/                                   # raw A/B JSON and probe logs (tables above reproducible)
+bench/newhead/                           # b9128949 rebase: greedy JSON, quality-suite smoke JSON and engine logs
 ```
 
 ## 6. Credits
@@ -168,12 +183,12 @@ bench/                                   # raw A/B JSON and probe logs (tables a
 `Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt`
 的实测配置、启动参数、优化补丁与原始 A/B 数据。
 
-- **工作负载**：Basalt v0.11.0（源码基于 `jesdga95/basalt` PR #4358 的 `glimmer-tensor-exchange`，快照 `ec81fa8223917b2872ca833ee140957e45f5faee`）
+- **工作负载**：Basalt v0.11.0（源码基于 `jesdga95/basalt` PR #4358 的 `glimmer-tensor-exchange`，已重基到 head `b91289499a384f0ea87d7157f01f1d6e4141151e`；第 3 节 A/B 表是在更早的快照 `ec81fa8223917b2872ca833ee140957e45f5faee` 上测的）
 - **硬件**：2 × NVIDIA GeForce RTX 5060 Ti 16 GB，**两条槽都跑 PCIe 5.0 x8**；Ryzen 7 9700X；铭瑄 MS-iCraft B850 AIGA（BIOS E2.4D）；Windows 11 Pro；驱动 610.88
 - **模型**：`Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt`（STQ_PAIR1，h128 / 32Q / 2KV → GQA 16 / SWA 2048）
-- **GitHub 分支（代码）**：<https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor>（基于上游 PR #4358，3 个提交，见下）
+- **GitHub 分支（代码）**：<https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor>（基于 PR #4358 head `b9128949`，3 个提交，见下）
 - **GitHub 分享仓库（配置/补丁/数据）**：<https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti>
-- **验证状态**：本仓库补丁对应的 `clean` 分支已在本机（Windows/CUDA 12.8）重新 clean build，并通过三项贪心 bit-exact（`5dd272b4f316` / `19581e27de7c` / `0daadf7a5631`）、`--max-running 2` 双并发和冒烟请求；当前生产 bat 指向该 clean 构建。
+- **验证状态**：本分支已重基到 PR #4358 新 head `b9128949`（合并了最新 main）并在本机（Windows/CUDA 12.8）重新 clean build；通过三项贪心 bit-exact、`--max-running 2` 双并发和 quality suite smoke（详见 3.4）。当前生产 bat 仍指向基于 `ec81fa82` 的旧 clean 构建。
 
 ## 1. 我们提交了什么
 
@@ -181,9 +196,9 @@ bench/                                   # raw A/B JSON and probe logs (tables a
 
 | 提交 | 内容 | 正确性 | 实测收益 |
 |---|---|---|---|
-| `a01dfa1c` `museglimmer: STQ_PAIR1 packs in two-card tensor mode` | STQ_PAIR1 dense 层双卡切分：qgkv 行带、gate/up 行半、attn_output/ffn_down 的 K 半；prompt 分块两卡并行（O/down 部分和用引擎已有的 packed prompt collective 过 `tp_allreduce`）；decode 窗口用 `tp_allreduce_f32` 交换 FP32 部分和 | 贪心输出与旧 tensor 路径一致 | 使 STQ pack 能在 `--gpu-mode tensor` 下运行（原来只能单卡 / split） |
-| `49f023dc` `museglimmer: fuse the decode all-reduce with add_norm_pack and ffn_end`（P1） | 把每层两次「all-reduce → 小 epilogue kernel」分别融成 1 个固定小 grid 内核：协议不变、epilogue 逐行复刻 `glue.cu` 的线程布局/求和树/舍入，部分和留在寄存器，不再写回 FP32 缓冲 | **bit-exact**（贪心 sha256 全等） | +0.3%～0.7%（取决于链路/负载；Gen5 下 +0.36% 文字 / +0.32% 代码） |
-| `6746790b` `museglimmer: score the main head on both cards`（Head Split） | 主 LM Head 连续切分：卡 0 算 `[0, 104448)` 行（816×128），卡 1 直接复用它为 drafter 已加载的 `[104448, 202112)` 行（零新增权重）；卡 1 结果就地 softcap → D2H 到 pinned → 卡 0 2D H2D 填入 logits 后半列；末层 final norm 两卡各算一份 `output_norm` | **bit-exact**（logits 与 P1 逐位一致，贪心 sha256 全等） | **+1.18% 代码 / +1.31% 文字**（ABBA 12 样本） |
+| `648626e` `museglimmer: STQ_PAIR1 packs in two-card tensor mode` | STQ_PAIR1 dense 层双卡切分：qgkv 行带、gate/up 行半、attn_output/ffn_down 的 K 半；prompt 分块两卡并行（O/down 部分和用引擎已有的 packed prompt collective 过 `tp_allreduce`）；decode 窗口用 `tp_allreduce_f32` 交换 FP32 部分和 | 贪心输出与旧 tensor 路径一致 | 使 STQ pack 能在 `--gpu-mode tensor` 下运行（原来只能单卡 / split） |
+| `2ac1b9c` `museglimmer: fuse the decode all-reduce with add_norm_pack and ffn_end`（P1） | 把每层两次「all-reduce → 小 epilogue kernel」分别融成 1 个固定小 grid 内核：协议不变、epilogue 逐行复刻 `glue.cu` 的线程布局/求和树/舍入，部分和留在寄存器，不再写回 FP32 缓冲 | **bit-exact**（贪心 sha256 全等） | +0.3%～0.7%（取决于链路/负载；Gen5 下 +0.36% 文字 / +0.32% 代码） |
+| `52bfd8d` `museglimmer: score the main head on both cards`（Head Split） | 主 LM Head 连续切分：卡 0 算 `[0, 104448)` 行（816×128），卡 1 直接复用它为 drafter 已加载的 `[104448, 202112)` 行（零新增权重）；卡 1 结果就地 softcap → D2H 到 pinned → 卡 0 2D H2D 填入 logits 后半列；末层 final norm 两卡各算一份 `output_norm` | **bit-exact**（logits 与 P1 逐位一致，贪心 sha256 全等） | **+1.18% 代码 / +1.31% 文字**（ABBA 12 样本） |
 
 > 还有一个 S3「MLP down-proj 两段式 beside 重叠」实验，功能 bit-exact 但 Gen4 −0.7%、Gen5 −0.2~−0.3%，**未包含在补丁/分支里**（`out_kernel` 仅 ~8–12 µs，传输 ~20 µs，无收益且负）。源码里只作为本地带开关的测试构建保留过，上游补丁已剔除。
 
@@ -259,13 +274,27 @@ basalt-headsplit.exe serve "%MODEL%" --python "%PY%" --alias muse393 ^
 - Head Split 主 head：+1.2~1.3%（bit-exact）
 - **当前 2×RTX 5060 Ti（无 P2P，只能经 Host memory 中转）下，416 KiB/卡 × 104 次 AR 的硬地板约 30–31 µs/次；已接近这代链路的实际上限。**
 
+### 3.4 重基到 PR #4358 新 head `b9128949` 的验证
+
+| 检查项 | 结果 |
+|---|---|
+| 基线 | PR #4358 head `b91289499a38`（2026-12-27），已合并当前 main `8f809276`（相对 `ec81fa82` 有 304 个上游提交） |
+| 重基改动 | 仅上下文调整：`prompt.hpp`（新的 `forward` 签名）、`tensor.cpp`（`shared_bytes` 改名 `main_shared_bytes`）；无语义改动 |
+| 构建 | clean rebuild，Windows / CUDA 12.8（本地兼容 hack 不在补丁里） |
+| 贪心 bit-exact | `5dd272b4f316` / `19581e27de7c` / `0daadf7a5631` 全等 |
+| `--max-running 2` 双并发 | 两路响应均为 `5dd272b4f316` |
+| quality suite smoke（21 会话 / 20,894 行，`--kv int8 --spec 0`） | split mean KLD `0.119382 ± 0.012957`；tensor `0.119009 ± 0.012992`；Δ `-0.000373`（远小于误差棒） |
+| 引擎日志 | `STQ_PAIR1 tensor-sharded across 2 cards`，`layers 0-51 (tensor shard 0/2)` 与 `shard 1/2`，`STQ all-reduce over host memory` |
+
+原始 JSON 与日志在 `bench/newhead/`。3.1–3.2 的吞吐 A/B 表是在 `ec81fa82` 上测的，`b9128949` 尚未重新跑吞吐对比。上游还建议补一次 STQ tensor 对 split/单卡的完整 quality suite 或 KLD；上面的 smoke 是第一步（本机完整跑一遍约 35–40 分钟）。
+
 ## 4. 如何应用补丁
 
 ```bash
 # 取 PR #4358 的 glimmer-tensor-exchange（本工作基于此快照）
 git clone https://github.com/Anonym0usWork1221/basalt.git
 cd basalt
-git checkout ec81fa8223917b2872ca833ee140957e45f5faee
+git checkout b91289499a384f0ea87d7157f01f1d6e4141151e
 
 git apply /path/to/patches/01-stq-pair1-tensor-mode.patch
 git apply /path/to/patches/02-fused-decode-allreduce.patch
@@ -282,7 +311,7 @@ git checkout FETCH_HEAD
 
 - 上游 `CONTRIBUTING.md` 要求单一 fast path、**不允许环境变量开关**，因此本仓库的补丁里 **没有** `BASALT_NO_HEAD_SPLIT` / `BASALT_NO_FUSED_*` / `BASALT_NO_BESIDE` 等环境开关；它们是本地 Windows A/B 测试构建里的二分调试开关，不属于提交代码。
 - 本地 Windows 构建使用 **CUDA 12.8**（上游默认 CUDA 13.0.2）；为在 CUDA 12.8 下编译，本地源码树另外打了 3 处与优化无关的兼容 hack（`vmm.cpp` 的 CUDA 13 属性常量、`window_gemm.cuh` 的 256-bit load 降级为两次 16B load、`release.yml` 的 CUDA 版本），这些 **不在补丁/分支里**，上游构建请按其官方 CUDA 13 工具链。Windows 本地 `build-4358n` 在修改公共头（`model.hpp`/`kernels.hpp`）后必须 `--clean-first` 重建，否则 ninja 头依赖不全导致 stale ABI（启动卡在 planning）。
-- 补丁应能干净应用到 `ec81fa82`；若 PR #4358 已更新到更晚提交，可能需要在 `model.cpp` / `tensor.cpp` / `prompt.cpp` 做少量上下文 rebase（我们基于的正是 `ec81fa82`）。
+- 补丁已重基到 PR #4358 head `b9128949`（2026-12-27，更早的快照为 `ec81fa82`）；若 #4358 再更新，可能需要在 `prompt.hpp` / `tensor.cpp` / `tensor_forward.cpp` 做少量上下文 rebase。
 
 ## 5. 文件说明
 
@@ -295,6 +324,7 @@ patches/01-stq-pair1-tensor-mode.patch   # STQ tensor 双卡支持（+0.4k 行�
 patches/02-fused-decode-allreduce.patch  # P1 融合 decode all-reduce（bit-exact）
 patches/03-headsplit-main-head.patch     # 主 LM Head 双卡切分（bit-exact）
 bench/                                   # 原始 A/B JSON、探针日志（可复算上面的表）
+bench/newhead/                           # b9128949 重基验证：贪心 JSON、quality smoke JSON 与引擎日志
 ```
 
 ## 6. 致谢与引用
