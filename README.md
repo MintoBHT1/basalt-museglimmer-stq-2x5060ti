@@ -23,12 +23,12 @@ This repository contains **no model weights**. It shares a tested configuration,
 `Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt`
 on two 16 GB GPUs.
 
-- **Engine**: Basalt v0.11.0 (source based on `jesdga95/basalt` PR #4358's `glimmer-tensor-exchange`, rebased onto head `b91289499a384f0ea87d7157f01f1d6e4141151e`; the A/B tables in section 3 were measured on the earlier snapshot `ec81fa8223917b2872ca833ee140957e45f5faee`)
+- **Engine**: Basalt v0.11.0 (source based on `jesdga95/basalt` PR #4358's `glimmer-tensor-exchange`, rebased onto author head `47926217ce227e336016a66546c712e989493561` on 2026-12-28; the A/B tables in section 3 were measured on earlier snapshots `ec81fa8223917b2872ca833ee140957e45f5faee` / `b9128949`)
 - **Hardware**: 2 × NVIDIA GeForce RTX 5060 Ti 16 GB, **both slots running PCIe 5.0 x8**; Ryzen 7 9700X; MAXSUN MS-iCraft B850 AIGA (BIOS E2.4D); Windows 11 Pro; driver 610.88
 - **Model**: `Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt` (STQ_PAIR1, h128 / 32Q / 2KV → GQA 16 / SWA 2048)
-- **GitHub branch (code)**: <https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor> (3 commits on top of PR #4358 head `b9128949`, see below)
+- **GitHub branch (code)**: <https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor> (3 commits on top of author head `47926217c`, see below)
 - **GitHub share repo (config / patches / data)**: <https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti>
-- **Verification status**: the branch was rebased onto PR #4358 head `b9128949` (current main merged) and rebuilt clean on this machine (Windows / CUDA 12.8). It passes the three greedy bit-exact checks, `--max-running 2` concurrent requests and a quality-suite smoke run (details in 3.4). The production bat still points at the earlier clean build based on `ec81fa82`.
+- **Verification status**: the branch was rebased onto author head `47926217c` (main `8d5b9b61a` merged) and rebuilt clean on this machine (Windows / CUDA 12.8). It passes the three greedy bit-exact checks, `--max-running 2` concurrent requests, and on the rebased build seeded top-k (20/100), logprobs and GBNF outputs match our P1 build field for field (details in 3.8). The production bat still points at the earlier clean build based on `ec81fa82`.
 
 ## 0. Latest results (2026-12-28): author-matched `basalt-bench` matrix + upstream tests + side-by-side vs PR #4358
 
@@ -46,6 +46,7 @@ Side-by-side vs PR #4358's NVFP4 + `--kv nvfp4` tensor (137.85 / 513.75 / 102.55
 
 Upstream tests: `ctest -L cpu` **169/169 pass**; `museglimmer_tensor_parity` (38 checks incl. `--bench`), `attn_parity`, `glue_parity`, `stq_dense_parity`, `stq_prompt_parity`, `draft`, `batch_draft_tensor`, `kv_state` all pass with the STQ pack. `--kv int8` beats `--kv nvfp4` on KVD quality, speed and memory (27.6 vs 42.7 KiB/token), so serving keeps `--kv int8`. Details in `bench/STANDARD_MATRIX_REPORT.md` §1–§4.
 - **Post-review fix (2026-12-28):** branch commit 3 updated to `ac0dfbb0` — removed the card 1 row copy in `tree_window` (only `row1_` is set now), per PR #4358 review; details in `bench/STANDARD_MATRIX_REPORT.md` §4.6.
+- **Rebased (2026-12-28):** branch rebased onto author head `47926217c` per PR #4358 review — commits are now `1d5ec0265` / `8b7222076` / `63e6b93ef`; the `tree_window` fix is kept; STQ prompt path routes token/position staging through `PromptPath::stage` and prompt errors through `Session::drain_split_prompt_error`. Rebuilt; 3 greedy hashes, seeded top-k (20/100), logprobs and GBNF outputs equal P1. Details: `bench/STANDARD_MATRIX_REPORT.md` §4.7.
 
 
 ## 1. What we ship
@@ -54,9 +55,9 @@ Upstream PR #4358 implements two-card tensor mode for regular NVFP4, but **STQ_P
 
 | Commit | What it does | Correctness | Measured gain |
 |---|---|---|---|
-| `648626e` `museglimmer: STQ_PAIR1 packs in two-card tensor mode` | Shards STQ_PAIR1 dense layers across both cards (qgkv bands, gate/up row halves, K halves of attn_output/ffn_down); prompt chunks run on both cards in parallel (O/down partial sums go through the engine's existing packed prompt collective + `tp_allreduce`); decode windows exchange FP32 partial sums via `tp_allreduce_f32` | greedy output matches the old tensor path | makes STQ packs runnable under `--gpu-mode tensor` (previously single-card / split only) |
-| `2ac1b9c` `museglimmer: fuse the decode all-reduce with add_norm_pack and ffn_end` (P1) | Fuses each layer's two "all-reduce → tiny epilogue kernel" pairs into one fixed small-grid kernel: protocol unchanged, epilogue replicates `glue.cu` per-row thread layout / sum tree / rounding, partial sums stay in registers instead of being written back to an FP32 buffer | **bit-exact** (greedy sha256 identical) | +0.3%–0.7% depending on link/load; at Gen5 **+0.36% prose / +0.32% code** |
-| `ac0dfbb0` `museglimmer: score the main head on both cards (candidate words, STQ port)` (Head Split) | Port of the author's candidate-word design (`841d19ab75`, co-authored) onto STQ at `b9128949`: card 0 scores words `[0, 110592)` and card 1 `[110592, 202048)`; card 1 sends only each row's first k words (greedy 1, top-k ≤ 64), the main card draws from both lists; whole rows still cross on logprobs, bias, penalties, grammar masks or wide top-k; `cut_rows` adapted to `b9128949`'s non-rounds plans | **bit-exact** (3 greedy prompts + 5-path field comparison identical to P1) | **+1.81–3.31% prose / +1.72–2.61% code** (ABBA per pass, `b9128949`, vs P1; see 3.7) |
+| `1d5ec0265` `museglimmer: STQ_PAIR1 packs in two-card tensor mode` | Shards STQ_PAIR1 dense layers across both cards (qgkv bands, gate/up row halves, K halves of attn_output/ffn_down); prompt chunks run on both cards in parallel (O/down partial sums go through the engine's existing packed prompt collective + `tp_allreduce`); decode windows exchange FP32 partial sums via `tp_allreduce_f32` | greedy output matches the old tensor path | makes STQ packs runnable under `--gpu-mode tensor` (previously single-card / split only) |
+| `8b7222076` `museglimmer: fuse the decode all-reduce with add_norm_pack and ffn_end` (P1) | Fuses each layer's two "all-reduce → tiny epilogue kernel" pairs into one fixed small-grid kernel: protocol unchanged, epilogue replicates `glue.cu` per-row thread layout / sum tree / rounding, partial sums stay in registers instead of being written back to an FP32 buffer | **bit-exact** (greedy sha256 identical) | +0.3%–0.7% depending on link/load; at Gen5 **+0.36% prose / +0.32% code** |
+| `63e6b93ef` `museglimmer: score the main head on both cards (candidate words, STQ port)` (Head Split) | Port of the author's candidate-word design (`841d19ab75`, co-authored) onto STQ at `b9128949`: card 0 scores words `[0, 110592)` and card 1 `[110592, 202048)`; card 1 sends only each row's first k words (greedy 1, top-k ≤ 64), the main card draws from both lists; whole rows still cross on logprobs, bias, penalties, grammar masks or wide top-k; `cut_rows` adapted to `b9128949`'s non-rounds plans | **bit-exact** (3 greedy prompts + 5-path field comparison identical to P1) | **+1.81–3.31% prose / +1.72–2.61% code** (ABBA per pass, `b9128949`, vs P1; see 3.7) |
 
 > A fourth experiment S3 ("two-stage beside overlap of MLP down-proj") was functional and bit-exact but regressed: −0.7% on Gen4, −0.2~−0.3% on Gen5, so it is **not included in the patches/branch** (`out_kernel` is only ~8–12 µs vs ~20 µs of transfer, so there is no gain and it is net negative). It only exists in local switch-gated test builds and was dropped from the upstream patches.
 
@@ -187,13 +188,26 @@ Same procedure and prompts as 3.1–3.2, 1 warmup + 6 rounds per prompt per pass
 
 Both passes and both prompts agree in sign: candidate-word head split on STQ gains ≈+1.8–3.3% prose and +1.7–2.6% code (vs +0.8–0.9% for the whole-row prototype in 3.6). Within each ABBA session all four passes produced identical greedy text (`f5eba6d1f71e` prose / `becc258de006` code); output text differs from 3.6's session because spec-decode draft acceptance differs across server sessions, while port and P1 matched each other in both this session's passes and the 5-path field comparison in 3.5.
 
+### 3.8 Rebase to author head `47926217c` (2026-12-28)
+
+Per the PR #4358 review, the three commits were rebased from `b9128949` onto author head `47926217c` (which contains main `8d5b9b61a`, the #4969 header rules, and the new prompt staging/cleanup rules). The rebase applied without conflicts; the only semantic checks were that the STQ prompt path goes through the new `PromptPath::stage` (via `tensor_embed` / `positions`) and does not clean up on its own — prompt errors propagate to `prefill_chunk`'s `Session::drain_split_prompt_error`. Rebuilt (3m23s, clean) and verified on 2×RTX 5060 Ti with the STQ pack:
+
+| Check | Result |
+|---|---|
+| 3 greedy fixed prompts | `5dd272b4f316` / `19581e27de7c` / `0daadf7a5631` equal to P1 |
+| seeded `top_k=20` / `top_k=100` | identical to P1 |
+| `logprobs` + `top_logprobs=3` | identical content and per-token logprobs to P1 |
+| GBNF (incl. grammar redraws) | identical to P1 |
+
+Branch commits after rebase: `1d5ec0265` (STQ tensor), `8b7222076` (P1), `63e6b93ef` (candidate-word head split + `tree_window` fix). The ABBA throughput tables in 3.6–3.7 were measured on the pre-rebase `b9128949` build (`ac0dfbb0`); the code is the same modulo the upstream prompt changes verified above.
+
 ## 4. How to apply the patches
 
 ```bash
 # Fetch PR #4358's glimmer-tensor-exchange (the snapshot this work is based on)
 git clone https://github.com/Anonym0usWork1221/basalt.git
 cd basalt
-git checkout b91289499a384f0ea87d7157f01f1d6e4141151e
+git checkout 47926217ce227e336016a66546c712e989493561
 
 git apply /path/to/patches/01-stq-pair1-tensor-mode.patch
 git apply /path/to/patches/02-fused-decode-allreduce.patch
@@ -245,12 +259,12 @@ bench/port_ab/                           # P1 vs port (author's candidate-word h
 `Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt`
 的实测配置、启动参数、优化补丁与原始 A/B 数据。
 
-- **工作负载**：Basalt v0.11.0（源码基于 `jesdga95/basalt` PR #4358 的 `glimmer-tensor-exchange`，已重基到 head `b91289499a384f0ea87d7157f01f1d6e4141151e`；第 3 节 A/B 表是在更早的快照 `ec81fa8223917b2872ca833ee140957e45f5faee` 上测的）
+- **工作负载**：Basalt v0.11.0（源码基于 `jesdga95/basalt` PR #4358 的 `glimmer-tensor-exchange`，已重基到作者 head `47926217ce227e336016a66546c712e989493561`（2026-12-28）；第 3 节 A/B 表是在更早的快照 `ec81fa8223917b2872ca833ee140957e45f5faee` / `b9128949` 上测的）
 - **硬件**：2 × NVIDIA GeForce RTX 5060 Ti 16 GB，**两条槽都跑 PCIe 5.0 x8**；Ryzen 7 9700X；铭瑄 MS-iCraft B850 AIGA（BIOS E2.4D）；Windows 11 Pro；驱动 610.88
 - **模型**：`Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt`（STQ_PAIR1，h128 / 32Q / 2KV → GQA 16 / SWA 2048）
-- **GitHub 分支（代码）**：<https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor>（基于 PR #4358 head `b9128949`，3 个提交，见下）
+- **GitHub 分支（代码）**：<https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor>（基于作者 head `47926217c`，3 个提交，见下）
 - **GitHub 分享仓库（配置/补丁/数据）**：<https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti>
-- **验证状态**：本分支已重基到 PR #4358 新 head `b9128949`（合并了最新 main）并在本机（Windows/CUDA 12.8）重新 clean build；通过三项贪心 bit-exact、`--max-running 2` 双并发和 quality suite smoke（详见 3.4）。当前生产 bat 仍指向基于 `ec81fa82` 的旧 clean 构建。
+- **验证状态**：本分支已重基到作者 head `47926217c`（合并 main `8d5b9b61a`）并在本机（Windows/CUDA 12.8）重新 clean build；通过三项贪心 bit-exact、`--max-running 2` 双并发；rebase 后构建的 seeded top-k（20/100）、logprobs、GBNF 输出与 P1 逐字段一致（详见 3.8）。当前生产 bat 仍指向基于 `ec81fa82` 的旧 clean 构建。
 
 ## 0. 最新完整测试结果（2026-12-28）：作者同款矩阵、上游测试、与 PR #4358 逐项对比
 
@@ -274,9 +288,9 @@ bench/port_ab/                           # P1 vs port (author's candidate-word h
 
 | 提交 | 内容 | 正确性 | 实测收益 |
 |---|---|---|---|
-| `648626e` `museglimmer: STQ_PAIR1 packs in two-card tensor mode` | STQ_PAIR1 dense 层双卡切分：qgkv 行带、gate/up 行半、attn_output/ffn_down 的 K 半；prompt 分块两卡并行（O/down 部分和用引擎已有的 packed prompt collective 过 `tp_allreduce`）；decode 窗口用 `tp_allreduce_f32` 交换 FP32 部分和 | 贪心输出与旧 tensor 路径一致 | 使 STQ pack 能在 `--gpu-mode tensor` 下运行（原来只能单卡 / split） |
-| `2ac1b9c` `museglimmer: fuse the decode all-reduce with add_norm_pack and ffn_end`（P1） | 把每层两次「all-reduce → 小 epilogue kernel」分别融成 1 个固定小 grid 内核：协议不变、epilogue 逐行复刻 `glue.cu` 的线程布局/求和树/舍入，部分和留在寄存器，不再写回 FP32 缓冲 | **bit-exact**（贪心 sha256 全等） | +0.3%～0.7%（取决于链路/负载；Gen5 下 +0.36% 文字 / +0.32% 代码） |
-| `ac0dfbb0` `museglimmer: score the main head on both cards (candidate words, STQ port)`（Head Split） | 把作者的候选词方案（`841d19ab75`，共同作者）移植到 `b9128949` 的 STQ：卡 0 算词表 `[0, 110592)`，卡 1 算 `[110592, 202048)`；卡 1 每行只回传前 k 个候选词（greedy 1、top-k ≤ 64），主卡合并两卡候选再抽；logprobs、bias、penalties、grammar mask、宽 top-k 时整行回退；`cut_rows` 适配 `b9128949` 的 non-rounds 规划 | **bit-exact**（3 项贪心 prompt + 5 路径逐字段与 P1 一致） | **+1.81–3.31% 文字 / +1.72–2.61% 代码**（按 pass 的 ABBA，`b9128949`，对比 P1；见 3.7） |
+| `1d5ec0265` `museglimmer: STQ_PAIR1 packs in two-card tensor mode` | STQ_PAIR1 dense 层双卡切分：qgkv 行带、gate/up 行半、attn_output/ffn_down 的 K 半；prompt 分块两卡并行（O/down 部分和用引擎已有的 packed prompt collective 过 `tp_allreduce`）；decode 窗口用 `tp_allreduce_f32` 交换 FP32 部分和 | 贪心输出与旧 tensor 路径一致 | 使 STQ pack 能在 `--gpu-mode tensor` 下运行（原来只能单卡 / split） |
+| `8b7222076` `museglimmer: fuse the decode all-reduce with add_norm_pack and ffn_end`（P1） | 把每层两次「all-reduce → 小 epilogue kernel」分别融成 1 个固定小 grid 内核：协议不变、epilogue 逐行复刻 `glue.cu` 的线程布局/求和树/舍入，部分和留在寄存器，不再写回 FP32 缓冲 | **bit-exact**（贪心 sha256 全等） | +0.3%～0.7%（取决于链路/负载；Gen5 下 +0.36% 文字 / +0.32% 代码） |
+| `63e6b93ef` `museglimmer: score the main head on both cards (candidate words, STQ port)`（Head Split） | 把作者的候选词方案（`841d19ab75`，共同作者）移植到 `b9128949` 的 STQ：卡 0 算词表 `[0, 110592)`，卡 1 算 `[110592, 202048)`；卡 1 每行只回传前 k 个候选词（greedy 1、top-k ≤ 64），主卡合并两卡候选再抽；logprobs、bias、penalties、grammar mask、宽 top-k 时整行回退；`cut_rows` 适配 `b9128949` 的 non-rounds 规划 | **bit-exact**（3 项贪心 prompt + 5 路径逐字段与 P1 一致） | **+1.81–3.31% 文字 / +1.72–2.61% 代码**（按 pass 的 ABBA，`b9128949`，对比 P1；见 3.7） |
 
 > 还有一个 S3「MLP down-proj 两段式 beside 重叠」实验，功能 bit-exact 但 Gen4 −0.7%、Gen5 −0.2~−0.3%，**未包含在补丁/分支里**（`out_kernel` 仅 ~8–12 µs，传输 ~20 µs，无收益且负）。源码里只作为本地带开关的测试构建保留过，上游补丁已剔除。
 
@@ -407,13 +421,26 @@ prompt 与流程同 3.1–3.2（`temperature=0`、`max_tokens=1024`、每轮 1 w
 
 两轮、两个 prompt 方向一致：STQ 上候选词 head 切分约 +1.8–3.3%（文字）与 +1.7–2.6%（代码），高于 3.6 整行原型（+0.8–0.9%）。每个 ABBA 会话内四次 pass 贪心文本一致（文字 `f5eba6d1f71e` / 代码 `becc258de006`）；与 3.6 那次会话文本不同是因为 spec decode 的草稿接受率随服务会话不同，而本轮 port 与 P1 在本会话各 pass 以及 3.5 的 5 路径逐字段对比中均一致。
 
+### 3.8 重基到作者 head `47926217c`（2026-12-28）
+
+按 PR #4358 评审意见，把三个提交从 `b9128949` 重基到作者 head `47926217c`（内含 main `8d5b9b61a`、#4969 头文件规则，以及新的 prompt 暂存/清理规则）。rebase 无冲突；语义上只核对了两点：STQ prompt 路径现在通过 `PromptPath::stage`（经 `tensor_embed` / `positions`）暂存 token/position，且不自行清理——prompt 异常交给 `prefill_chunk` 的 `Session::drain_split_prompt_error`。本机重新 clean build（3 分 23 秒）并在 2×RTX 5060 Ti + STQ pack 上验证：
+
+| 检查项 | 结果 |
+|---|---|
+| 3 项固定贪心 prompt | `5dd272b4f316` / `19581e27de7c` / `0daadf7a5631`，与 P1 一致 |
+| seeded `top_k=20` / `top_k=100` | 与 P1 一致 |
+| `logprobs` + `top_logprobs=3` | 正文与逐 token logprobs 与 P1 一致 |
+| GBNF（含 grammar 重采样） | 与 P1 一致 |
+
+重基后分支提交：`1d5ec0265`（STQ tensor）、`8b7222076`（P1）、`63e6b93ef`（候选词 head split + `tree_window` 修复）。3.6–3.7 的 ABBA 吞吐表是在重基前的 `b9128949` 构建（`ac0dfbb0`）上测的，代码除上述上游 prompt 改动外相同。
+
 ## 4. 如何应用补丁
 
 ```bash
 # 取 PR #4358 的 glimmer-tensor-exchange（本工作基于此快照）
 git clone https://github.com/Anonym0usWork1221/basalt.git
 cd basalt
-git checkout b91289499a384f0ea87d7157f01f1d6e4141151e
+git checkout 47926217ce227e336016a66546c712e989493561
 
 git apply /path/to/patches/01-stq-pair1-tensor-mode.patch
 git apply /path/to/patches/02-fused-decode-allreduce.patch

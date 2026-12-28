@@ -4,6 +4,8 @@
 模型：`Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt`（STQ_PAIR1，3.00bpw / Attn3.50）。
 引擎：P1 = `E:/AI/basalt/work/rebased/p1src/bin/basalt.exe`（b9128949 + STQ tensor + P1）；port = `E:/AI/basalt/work/rebased/port/bin/basalt.exe`（b9128949 + STQ tensor + P1 + `ac0dfbb0` 候选词 head split）。
 
+> 2026-12-28 更新：分支已按作者评审意见重基到作者 head `47926217c`（main `8d5b9b61a`），提交变为 `1d5ec0265` / `8b7222076` / `63e6b93ef`（保留 `tree_window` 修复）；本报告中的标准矩阵与吞吐数据是在重基前的 `b9128949` 构建（`ac0dfbb0`）上测的，重基后的验证见 §4.7。
+
 ## 1. `--kv nvfp4` 与 `--kv int8` 哪个更好
 
 **结论：日常服务用 `--kv int8`。** 依据有官方质量数据与本机实测两部分。
@@ -132,3 +134,20 @@ GPU parity（`BASALT_MUSEGLIMMER_PACK` 指向 STQ 包）：
 
 说明：修复前的调试日志确认该路径可达——例如 tree `path=0,1,3,8,9,10,11,12,13,15`（L=10）后 `whole_rows(row0=2, row1=3)`，旧版会读到被 k=3 覆盖后的 node 8 卡 1 词；但该次 redraw 选中的是小写英文 token（卡 0 词表段 `[0,110592)`），所以最终 token 未变。只有重选 token 落在卡 1 词表段（`[110592,202048)`，如 `巴黎` 130876、`Москва` 123852）时才会改变输出；这也是作者所说“普通 greedy 不一定触发、grammar 下整行重采样才触发”的机制。
 
+### 4.7 Rebase 到作者 head `47926217c`（2026-12-28）
+
+作者 19:25 回复后按建议 rebase：
+
+- 作者新 head `47926217c` 内含 main `8d5b9b61a`：`PromptPath::stage` 统一负责 token/position 暂存（`tensor_embed` 已改用、不再自行拷贝）；prompt 异常后由 `Session::drain_split_prompt_error` 在 tensor 模式下等两卡、失败则结束引擎，`tensor_read` 不再自行清理。
+- 我们的三个提交从 `b9128949` rebase 到 `47926217c`，无冲突；重基后提交为 `1d5ec0265`（STQ tensor）/ `8b7222076`（P1）/ `63e6b93ef`（候选词 head split + `tree_window` 修复），GitHub 分支已更新，三个补丁按新基线重生成。
+- STQ 路径核对：`tensor_prompt_stq` 的 token/position 通过 `PromptPath::tensor_embed` / `positions` 提交，新 head 下这两者都走 `PromptPath::stage`；STQ 代码没有自己的 token 拷贝，也没有自行 catch/清理（唯一的显存拷贝是两卡间激活 `x_rows` 交换，不属于 prompt 输入），异常从 `tensor_prompt_stq` 抛到 `tensor_read`，再由 `prefill_chunk` / `prefill_embeddings` 的 catch 调 `drain_split_prompt_error`。
+- 重新 clean build（3 分 23 秒，exit 0）并在 2×RTX 5060 Ti + STQ pack 上验证：
+
+| 检查项 | 结果 |
+|---|---|
+| 3 项固定贪心 prompt | `5dd272b4f316` / `19581e27de7c` / `0daadf7a5631`，与 P1 一致 |
+| seeded `top_k=20` / `top_k=100` | 与 P1 逐字段一致 |
+| `logprobs` + `top_logprobs=3` | 正文与逐 token logprobs 与 P1 一致 |
+| GBNF（含 grammar 重采样） | 与 P1 一致 |
+
+日志与对比 JSON：`E:/AI/basalt/work/rebased/rebase_test/`（`rebase_compare.json`、`rebase_compare_gbnf.json`、`serve_*.log`）。测试期间临时停 8000 生产，结束后已恢复 `basalt-headsplit.exe` 并确认 `loaded: true`。

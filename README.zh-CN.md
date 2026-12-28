@@ -23,17 +23,18 @@ tags:
 `Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt`
 的实测配置、启动参数、优化补丁与原始 A/B 数据。
 
-- **工作负载**：Basalt v0.11.0（源码基于 `jesdga95/basalt` PR #4358 的 `glimmer-tensor-exchange`，已重基到 head `b91289499a384f0ea87d7157f01f1d6e4141151e`；第 3 节 A/B 表是在更早的快照 `ec81fa8223917b2872ca833ee140957e45f5faee` 上测的）
+- **工作负载**：Basalt v0.11.0（源码基于 `jesdga95/basalt` PR #4358 的 `glimmer-tensor-exchange`，已重基到作者 head `47926217ce227e336016a66546c712e989493561`（2026-12-28）；第 3 节 A/B 表是在更早的快照 `ec81fa8223917b2872ca833ee140957e45f5faee` / `b9128949` 上测的）
 - **硬件**：2 × NVIDIA GeForce RTX 5060 Ti 16 GB，**两条槽都跑 PCIe 5.0 x8**；Ryzen 7 9700X；铭瑄 MS-iCraft B850 AIGA（BIOS E2.4D）；Windows 11 Pro；驱动 610.88
 - **模型**：`Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt`（STQ_PAIR1，h128 / 32Q / 2KV → GQA 16 / SWA 2048）
-- **GitHub 分支（代码）**：<https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor>（基于 PR #4358 head `b9128949`，3 个提交，见下）
+- **GitHub 分支（代码）**：<https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor>（基于作者 head `47926217c`，3 个提交，见下）
 - **GitHub 分享仓库（配置/补丁/数据）**：<https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti>
-- **验证状态**：本分支已重基到 PR #4358 新 head `b9128949`（合并了最新 main）并在本机（Windows/CUDA 12.8）重新 clean build；通过三项贪心 bit-exact、`--max-running 2` 双并发和 quality suite smoke（详见 3.4）。当前生产 bat 仍指向基于 `ec81fa82` 的旧 clean 构建。
+- **验证状态**：本分支已重基到作者 head `47926217c`（合并 main `8d5b9b61a`）并在本机（Windows/CUDA 12.8）重新 clean build；通过三项贪心 bit-exact、`--max-running 2` 双并发；rebase 后构建的 seeded top-k（20/100）、logprobs、GBNF 输出与 P1 逐字段一致（详见 3.8）。当前生产 bat 仍指向基于 `ec81fa82` 的旧 clean 构建。
 
 ## 0. 最新完整测试结果（2026-12-28）
 
 作者同款 `basalt-bench` 标准矩阵、上游 parity/CPU 测试、`--kv int8` vs `--kv nvfp4`、以及与 PR #4358 作者数字的逐项对比：**[`bench/STANDARD_MATRIX_REPORT.md`](bench/STANDARD_MATRIX_REPORT.md)**。摘要：`ac0dfbb0` 候选词 head split 相对 P1 在 conv/struct/prose 上 +1.64% / +1.30% / +1.77%；`ctest -L cpu` 169/169 全通过；我们的 STQ + `--kv int8` 达到作者 NVFP4 decode 速度的 85.7% / 87.4% / 82.4%（每窗口慢 14.4–14.6%，来自 STQ 包内核而非双卡并行）。PR 跟进评论稿：`GITHUB_PR4358_FOLLOWUP.md`。
 - **评审后修复（2026-12-28）**：第三个提交更新为 `ac0dfbb0`，按 PR #4358 作者意见删除 `tree_window` 中卡 1 行的复制（只保留 `row1_`）；详见 `bench/STANDARD_MATRIX_REPORT.md` §4.6。
+- **Rebase（2026-12-28）**：按 PR #4358 评审意见把分支重基到作者 head `47926217c`，提交变为 `1d5ec0265` / `8b7222076` / `63e6b93ef`；保留 `tree_window` 修复；STQ prompt 路径的 token/position 暂存统一走 `PromptPath::stage`，prompt 异常交给 `Session::drain_split_prompt_error`。重新编译后 3 项贪心 hash、seeded top-k（20/100）、logprobs、GBNF 输出均与 P1 一致，详见 `bench/STANDARD_MATRIX_REPORT.md` §4.7。
 
 
 ## 1. 我们提交了什么
@@ -42,9 +43,9 @@ tags:
 
 | 提交 | 内容 | 正确性 | 实测收益 |
 |---|---|---|---|
-| `648626e` `museglimmer: STQ_PAIR1 packs in two-card tensor mode` | STQ_PAIR1 dense 层双卡切分：qgkv 行带、gate/up 行半、attn_output/ffn_down 的 K 半；prompt 分块两卡并行（O/down 部分和用引擎已有的 packed prompt collective 过 `tp_allreduce`）；decode 窗口用 `tp_allreduce_f32` 交换 FP32 部分和 | 贪心输出与旧 tensor 路径一致 | 使 STQ pack 能在 `--gpu-mode tensor` 下运行（原来只能单卡 / split） |
-| `2ac1b9c` `museglimmer: fuse the decode all-reduce with add_norm_pack and ffn_end`（P1） | 把每层两次「all-reduce → 小 epilogue kernel」分别融成 1 个固定小 grid 内核：协议不变、epilogue 逐行复刻 `glue.cu` 的线程布局/求和树/舍入，部分和留在寄存器，不再写回 FP32 缓冲 | **bit-exact**（贪心 sha256 全等） | +0.3%～0.7%（取决于链路/负载；Gen5 下 +0.36% 文字 / +0.32% 代码） |
-| `ac0dfbb0` `museglimmer: score the main head on both cards (candidate words, STQ port)`（Head Split） | 把作者的候选词方案（`841d19ab75`，共同作者）移植到 `b9128949` 的 STQ：卡 0 算词表 `[0, 110592)`，卡 1 算 `[110592, 202048)`；卡 1 每行只回传前 k 个候选词（greedy 1、top-k ≤ 64），主卡合并两卡候选再抽；logprobs、bias、penalties、grammar mask、宽 top-k 时整行回退；`cut_rows` 适配 `b9128949` 的 non-rounds 规划 | **bit-exact**（3 项贪心 prompt + 5 路径逐字段与 P1 一致） | **+1.81–3.31% 文字 / +1.72–2.61% 代码**（按 pass 的 ABBA，`b9128949`，对比 P1；见 3.7） |
+| `1d5ec0265` `museglimmer: STQ_PAIR1 packs in two-card tensor mode` | STQ_PAIR1 dense 层双卡切分：qgkv 行带、gate/up 行半、attn_output/ffn_down 的 K 半；prompt 分块两卡并行（O/down 部分和用引擎已有的 packed prompt collective 过 `tp_allreduce`）；decode 窗口用 `tp_allreduce_f32` 交换 FP32 部分和 | 贪心输出与旧 tensor 路径一致 | 使 STQ pack 能在 `--gpu-mode tensor` 下运行（原来只能单卡 / split） |
+| `8b7222076` `museglimmer: fuse the decode all-reduce with add_norm_pack and ffn_end`（P1） | 把每层两次「all-reduce → 小 epilogue kernel」分别融成 1 个固定小 grid 内核：协议不变、epilogue 逐行复刻 `glue.cu` 的线程布局/求和树/舍入，部分和留在寄存器，不再写回 FP32 缓冲 | **bit-exact**（贪心 sha256 全等） | +0.3%～0.7%（取决于链路/负载；Gen5 下 +0.36% 文字 / +0.32% 代码） |
+| `63e6b93ef` `museglimmer: score the main head on both cards (candidate words, STQ port)`（Head Split） | 把作者的候选词方案（`841d19ab75`，共同作者）移植到 `b9128949` 的 STQ：卡 0 算词表 `[0, 110592)`，卡 1 算 `[110592, 202048)`；卡 1 每行只回传前 k 个候选词（greedy 1、top-k ≤ 64），主卡合并两卡候选再抽；logprobs、bias、penalties、grammar mask、宽 top-k 时整行回退；`cut_rows` 适配 `b9128949` 的 non-rounds 规划 | **bit-exact**（3 项贪心 prompt + 5 路径逐字段与 P1 一致） | **+1.81–3.31% 文字 / +1.72–2.61% 代码**（按 pass 的 ABBA，`b9128949`，对比 P1；见 3.7） |
 
 > 还有一个 S3「MLP down-proj 两段式 beside 重叠」实验，功能 bit-exact 但 Gen4 −0.7%、Gen5 −0.2~−0.3%，**未包含在补丁/分支里**（`out_kernel` 仅 ~8–12 µs，传输 ~20 µs，无收益且负）。源码里只作为本地带开关的测试构建保留过，上游补丁已剔除。
 
@@ -175,13 +176,26 @@ prompt 与流程同 3.1–3.2（`temperature=0`、`max_tokens=1024`、每轮 1 w
 
 两轮、两个 prompt 方向一致：STQ 上候选词 head 切分约 +1.8–3.3%（文字）与 +1.7–2.6%（代码），高于 3.6 整行原型（+0.8–0.9%）。每个 ABBA 会话内四次 pass 贪心文本一致（文字 `f5eba6d1f71e` / 代码 `becc258de006`）；与 3.6 那次会话文本不同是因为 spec decode 的草稿接受率随服务会话不同，而本轮 port 与 P1 在本会话各 pass 以及 3.5 的 5 路径逐字段对比中均一致。
 
+### 3.8 重基到作者 head `47926217c`（2026-12-28）
+
+按 PR #4358 评审意见，把三个提交从 `b9128949` 重基到作者 head `47926217c`（内含 main `8d5b9b61a`、#4969 头文件规则，以及新的 prompt 暂存/清理规则）。rebase 无冲突；语义上只核对了两点：STQ prompt 路径现在通过 `PromptPath::stage`（经 `tensor_embed` / `positions`）暂存 token/position，且不自行清理——prompt 异常交给 `prefill_chunk` 的 `Session::drain_split_prompt_error`。本机重新 clean build（3 分 23 秒）并在 2×RTX 5060 Ti + STQ pack 上验证：
+
+| 检查项 | 结果 |
+|---|---|
+| 3 项固定贪心 prompt | `5dd272b4f316` / `19581e27de7c` / `0daadf7a5631`，与 P1 一致 |
+| seeded `top_k=20` / `top_k=100` | 与 P1 一致 |
+| `logprobs` + `top_logprobs=3` | 正文与逐 token logprobs 与 P1 一致 |
+| GBNF（含 grammar 重采样） | 与 P1 一致 |
+
+重基后分支提交：`1d5ec0265`（STQ tensor）、`8b7222076`（P1）、`63e6b93ef`（候选词 head split + `tree_window` 修复）。3.6–3.7 的 ABBA 吞吐表是在重基前的 `b9128949` 构建（`ac0dfbb0`）上测的，代码除上述上游 prompt 改动外相同。
+
 ## 4. 如何应用补丁
 
 ```bash
 # 取 PR #4358 的 glimmer-tensor-exchange（本工作基于此快照）
 git clone https://github.com/Anonym0usWork1221/basalt.git
 cd basalt
-git checkout b91289499a384f0ea87d7157f01f1d6e4141151e
+git checkout 47926217ce227e336016a66546c712e989493561
 
 git apply /path/to/patches/01-stq-pair1-tensor-mode.patch
 git apply /path/to/patches/02-fused-decode-allreduce.patch

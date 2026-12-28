@@ -1,10 +1,15 @@
-Code branch: 3 commits on top of jesdga95/basalt PR #4358 head b91289499a384f0ea87d7157f01f1d6e4141151e
-(previous snapshot ec81fa8223917b2872ca833ee140957e45f5faee; rebased 2026-12-27; 3rd commit updated 2026-12-28 to the candidate-word STQ port + tree_window row1_ fix from PR #4358 review):
+Code branch: 3 commits on top of author head 47926217ce227e336016a66546c712e989493561 (Anonym0usWork1221:glimmer-tensor-exchange, 2026-12-28; main 8d5b9b61a merged)
+(previous bases: b91289499a384f0ea87d7157f01f1d6e4141151e on 2026-12-27; ec81fa8223917b2872ca833ee140957e45f5faee earlier; rebased onto 47926217c on 2026-12-28 per PR #4358 review):
 https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor
 
 Commits:
-- 648626ee00298bbddc02019bb20693ecf6b09fd5  museglimmer: STQ_PAIR1 packs in two-card tensor mode
-- 2ac1b9cfca1233891fbcf60ee525883471299360  museglimmer: fuse the decode all-reduce with add_norm_pack and ffn_end
-- ac0dfbb0ad35aed7da1ed588bc2ed01a56694942  museglimmer: score the main head on both cards (candidate words, STQ port; Co-authored-by: Anonym0usWork1221; tree_window row1_ fix)
+- 1d5ec02653d1478ad90eb59c05dcffff650e1f9c  museglimmer: STQ_PAIR1 packs in two-card tensor mode
+- 8b7222076d64188e6bbbf1a57fb06b542ee68f93  museglimmer: fuse the decode all-reduce with add_norm_pack and ffn_end
+- 63e6b93ef6416e9c2077a73c54ccb4336e249a94  museglimmer: score the main head on both cards (candidate words, STQ port; Co-authored-by: Anonym0usWork1221; tree_window row1_ fix)
 
-Base: b91289499a384f0ea87d7157f01f1d6e4141151e (PR #4358 head, 2026-12-27; merges main 8f809276)
+Base: 47926217ce227e336016a66546c712e989493561 (PR #4358 head, 2026-12-28; main 8d5b9b61a merged)
+
+Notes on the 2026-12-28 rebase onto 47926217c:
+- tree_window fix from the earlier ac0dfbb0 is part of commit 3 (63e6b93ef): moved rows only set `row1_`; card 1's rows stay where they are.
+- STQ prompt path adapted to the new main: token/position staging goes through `PromptPath::stage` (via `tensor_embed` / `positions`), the STQ path has no token copies or cleanup of its own, and prompt errors propagate to `prefill_chunk`'s `Session::drain_split_prompt_error`.
+- Patches against 47926217c: `patches/01-*.patch`, `patches/02-*.patch`, `patches/03-*.patch`.

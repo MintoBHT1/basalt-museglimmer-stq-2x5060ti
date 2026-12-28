@@ -1,5 +1,5 @@
 diff --git a/include/basalt/kernels/sampler.hpp b/include/basalt/kernels/sampler.hpp
-index 0b46696..a179a36 100644
+index 0b46696ec..a179a360e 100644
 --- a/include/basalt/kernels/sampler.hpp
 +++ b/include/basalt/kernels/sampler.hpp
 @@ -123,6 +123,18 @@ inline bool sampler_rows_share(const SamplerParams& a, const SamplerParams& b) {
@@ -22,7 +22,7 @@ index 0b46696..a179a36 100644
  // t's final distribution (the chain's survivors after temperature; 0 outside them).  The picks are sample_tokens'
  // own.  On the greedy path qprob is not written.  `query` and `qprob` are device (or mapped) pointers.
 diff --git a/include/basalt/kernels/window_gemm.hpp b/include/basalt/kernels/window_gemm.hpp
-index 82ee3e6..452a138 100644
+index 82ee3e64e..452a138e1 100644
 --- a/include/basalt/kernels/window_gemm.hpp
 +++ b/include/basalt/kernels/window_gemm.hpp
 @@ -103,6 +103,10 @@ void gemm(const Call& c, const void* act, int T, const Workspace& ws, void* stre
@@ -37,7 +37,7 @@ index 82ee3e6..452a138 100644
  int k_chunk(Format f);
  
 diff --git a/include/basalt/models/museglimmer/kernels.hpp b/include/basalt/models/museglimmer/kernels.hpp
-index 710c4f9..99cd0fd 100644
+index 710c4f99b..99cd0fdbd 100644
 --- a/include/basalt/models/museglimmer/kernels.hpp
 +++ b/include/basalt/models/museglimmer/kernels.hpp
 @@ -257,8 +257,9 @@ struct FfnEnd {
@@ -53,7 +53,7 @@ index 710c4f9..99cd0fd 100644
  // ---- two-card tensor-parallel exchange (kernels/tp_allreduce.cu) ------------------------------------------------------
  
 diff --git a/src/kernels/cuda/sampler.cu b/src/kernels/cuda/sampler.cu
-index 78ba952..de4b1f3 100644
+index 78ba9526c..de4b1f304 100644
 --- a/src/kernels/cuda/sampler.cu
 +++ b/src/kernels/cuda/sampler.cu
 @@ -58,6 +58,7 @@
@@ -103,7 +103,7 @@ index 78ba952..de4b1f3 100644
      sample_tokens_impl(kEngineSplit, logits, n_tokens, n_vocab, history, history_len, p, out, query, n_query, qprob,
 diff --git a/src/kernels/cuda/sampler_parts.cuh b/src/kernels/cuda/sampler_parts.cuh
 new file mode 100644
-index 0000000..d16de82
+index 000000000..d16de82f8
 --- /dev/null
 +++ b/src/kernels/cuda/sampler_parts.cuh
 @@ -0,0 +1,38 @@
@@ -146,10 +146,10 @@ index 0000000..d16de82
 +}  // namespace
 +}  // namespace basalt::kernels
 diff --git a/src/kernels/cuda/window_gemm.cu b/src/kernels/cuda/window_gemm.cu
-index 3a2f739..1ba3dfb 100644
+index 7bbe6f9d5..f5b69570a 100644
 --- a/src/kernels/cuda/window_gemm.cu
 +++ b/src/kernels/cuda/window_gemm.cu
-@@ -500,6 +500,30 @@ int64_t early_rows(const Call& c) {
+@@ -501,6 +501,30 @@ int64_t early_rows(const Call& c) {
      return p.whole < c.m[0].rows ? p.whole : 0;
  }
  
@@ -181,10 +181,10 @@ index 3a2f739..1ba3dfb 100644
      if (T <= 0) return;
      const int groups = (T + kRows - 1) / kRows;
 diff --git a/src/models/museglimmer/kernels/glue.cu b/src/models/museglimmer/kernels/glue.cu
-index 5fe1575..3aa66b8 100644
+index 94ed490c6..56cee9f17 100644
 --- a/src/models/museglimmer/kernels/glue.cu
 +++ b/src/models/museglimmer/kernels/glue.cu
-@@ -278,12 +278,13 @@ __global__ void __launch_bounds__(kEndThreads) ffn_end_kernel(FfnEnd f, int widt
+@@ -277,12 +277,13 @@ __global__ void __launch_bounds__(kEndThreads) ffn_end_kernel(FfnEnd f, int widt
          }
  }
  
@@ -200,7 +200,7 @@ index 5fe1575..3aa66b8 100644
      if (((row | dst | n) & 3) == 0 && (((uintptr_t) in | (uintptr_t) out) & 15) == 0) {
          for (int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x; i < n / 4; i += (int64_t) gridDim.x * blockDim.x) {
              float4 v = reinterpret_cast<const float4*>(in + row)[i];
-@@ -296,7 +297,7 @@ __global__ void softcap_kernel(const float* __restrict__ in, int64_t ld_in, int6
+@@ -295,7 +296,7 @@ __global__ void softcap_kernel(const float* __restrict__ in, int64_t ld_in, int6
          return;
      }
      for (int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x; i < n; i += (int64_t) gridDim.x * blockDim.x)
@@ -209,7 +209,7 @@ index 5fe1575..3aa66b8 100644
  }
  
  }  // namespace
-@@ -348,9 +349,11 @@ void ffn_end(const FfnEnd& f, int rows, int width, void* stream) {
+@@ -347,9 +348,11 @@ void ffn_end(const FfnEnd& f, int rows, int width, void* stream) {
      check("ffn_end");
  }
  
@@ -224,7 +224,7 @@ index 5fe1575..3aa66b8 100644
  }
  
 diff --git a/src/models/museglimmer/session.cpp b/src/models/museglimmer/session.cpp
-index b684022..8598c48 100644
+index b684022a1..8598c4828 100644
 --- a/src/models/museglimmer/session.cpp
 +++ b/src/models/museglimmer/session.cpp
 @@ -216,6 +216,10 @@ Session::~Session() {
@@ -239,7 +239,7 @@ index b684022..8598c48 100644
      for (void* p : bufs_) cudaFree(p);
      for (void* p : pinned_) cudaFreeHost(p);
 diff --git a/src/models/museglimmer/session_decode.cpp b/src/models/museglimmer/session_decode.cpp
-index 9b5803e..18b70fb 100644
+index 9b5803edd..18b70fbe8 100644
 --- a/src/models/museglimmer/session_decode.cpp
 +++ b/src/models/museglimmer/session_decode.cpp
 @@ -20,6 +20,7 @@ model::Result Session::decode_window(const model::DecodeRequest& r) {
@@ -325,10 +325,10 @@ index 9b5803e..18b70fb 100644
          return {model::Status::Error, "museglimmer: copying the logits failed"};
      return {};
 diff --git a/src/models/museglimmer/session_internal.hpp b/src/models/museglimmer/session_internal.hpp
-index cc69916..9ee8f27 100644
+index dc0546c16..625355d71 100644
 --- a/src/models/museglimmer/session_internal.hpp
 +++ b/src/models/museglimmer/session_internal.hpp
-@@ -368,10 +368,22 @@ private:
+@@ -370,10 +370,22 @@ private:
      /// The window's sync, and whether its rows count.
      bool settled();
      KvSegs kv_segs_rank(int l, int rank) const;
@@ -353,7 +353,7 @@ index cc69916..9ee8f27 100644
      void tensor_draft_head(const void* packed, int rows, float* logits, cudaStream_t s);
      bool tensor_window(int rows, int head, float* logits, uint64_t shape, std::string& err, bool tree = false);
      void tensor_prompt(const int32_t* tokens, const float* rows, int n, int64_t pos0, int lane = 0);
-@@ -409,6 +421,14 @@ private:
+@@ -411,6 +423,14 @@ private:
      const int32_t* staged_h_ = nullptr;                // the last stage's tokens and positions (pinned)
      const model::BatchView* view_ = nullptr;
      float* logits_ = nullptr;
@@ -369,10 +369,10 @@ index cc69916..9ee8f27 100644
      int32_t *pick_ = nullptr, *pick_h_ = nullptr, *io_h_ = nullptr;
      int32_t* tree_h_ = nullptr;   // pinned staging of a tree window's key tables and depths (Shared::tree's layout)
 diff --git a/src/models/museglimmer/tensor.cpp b/src/models/museglimmer/tensor.cpp
-index bd971ef..5335a3f 100644
+index a7c353f50..9639d725d 100644
 --- a/src/models/museglimmer/tensor.cpp
 +++ b/src/models/museglimmer/tensor.cpp
-@@ -74,6 +74,14 @@ uint64_t draft_head_bytes1(const Geometry& g, int rows) {
+@@ -72,6 +72,14 @@ uint64_t draft_head_bytes1(const Geometry& g, int rows) {
             core::cuda_malloc_bytes(R * chunks * (uint64_t) kernels::logprob_part_floats(g.draft.top_k) * 4);
  }
  
@@ -387,7 +387,7 @@ index bd971ef..5335a3f 100644
  bool tensor_fits(const Geometry& g, bool has_stq, std::string& err) {
      namespace nvfp4p = basalt::kernels::nvfp4p;
      if (g.n_head % 2 != 0 || g.n_kv % 2 != 0 || g.n_ff % 2 != 0) {
-@@ -509,7 +517,7 @@ model::Result MuseGlimmerModel::tensor_fit(int64_t want, uint64_t vision_extra,
+@@ -507,7 +515,7 @@ model::Result MuseGlimmerModel::tensor_fit(int64_t want, uint64_t vision_extra,
          const uint64_t own = lane_bytes(g, has_drafter()) +
                               (c == 0 ? main_shared_bytes(g, 0, kv_, n_sess, has_drafter(), pack_.has_stq, pack_.mx8, rows) + kSessionOwn
                                       : later_card_bytes(g, n_sess, has_drafter(), pack_.has_stq, pack_.mx8, wr, 0, 0, 0) + kCardSlack +
@@ -396,7 +396,7 @@ index bd971ef..5335a3f 100644
          const uint64_t need = own + spare + shape.plan.conv(want);
          if (need > free_b) {
              const std::string& label = flags_.gpus.cards[(size_t) c].label;
-@@ -622,7 +630,7 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
+@@ -620,7 +628,7 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
          c.reserve = i == 0 ? reserve + vision_room(pack, ask.req.vision, drafter) : kSplitMargin;
          c.workspace = lane_bytes(g, drafter) + (i == 0 ? main_shared_bytes(g, 0, kv, n_sess, drafter, pack.has_stq, pack.mx8, rows)
                                                        : later_card_bytes(g, n_sess, drafter, pack.has_stq, pack.mx8, wr, 0, 0, 0) +
@@ -406,7 +406,7 @@ index bd971ef..5335a3f 100644
                                                    g.n_kv / 2);
          shape.label = "CUDA" + std::to_string(c.device);
 diff --git a/src/models/museglimmer/tensor.hpp b/src/models/museglimmer/tensor.hpp
-index f6465b3..bc4dc33 100644
+index f6465b320..bc4dc3330 100644
 --- a/src/models/museglimmer/tensor.hpp
 +++ b/src/models/museglimmer/tensor.hpp
 @@ -4,6 +4,7 @@
@@ -457,7 +457,7 @@ index f6465b3..bc4dc33 100644
      TpLink decode_link[kTensorCards];
      /// [stq] model-agnostic two-card FP32 all-reduce pair (basalt/kernels/tp_allreduce.hpp: P2P or mapped host memory).
 diff --git a/src/models/museglimmer/tensor_forward.cpp b/src/models/museglimmer/tensor_forward.cpp
-index 964e5de..2a6abcb 100644
+index b76d47c96..7742df1ab 100644
 --- a/src/models/museglimmer/tensor_forward.cpp
 +++ b/src/models/museglimmer/tensor_forward.cpp
 @@ -18,6 +18,7 @@

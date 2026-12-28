@@ -19,3 +19,5 @@ All runs: `temperature=0`, `max_tokens=1024`, two prompts (prose = tensor-parall
 - `C1_port_nvfp4.json` — same port with `--kv nvfp4` for the KV format comparison.
 - `logs_A1_P1_int8/`, `logs_B1_port_int8/`, `logs_B2_port_int8/`, `logs_A2_P1_int8/`, `logs_C1_port_nvfp4/` — engine and draft logs for each run.
 - `../GITHUB_PR4358_FOLLOWUP.md` — bilingual follow-up comment draft for PR #4358, including these numbers.
+
+- Rebased 2026-12-28: the branch now sits on author head `47926217c` with commits `1d5ec0265` / `8b7222076` / `63e6b93ef`; the JSON/log runs in this folder were measured on the pre-rebase `b9128949` build (`ac0dfbb0`), verification of the rebased build is in `STANDARD_MATRIX_REPORT.md` §4.7.
