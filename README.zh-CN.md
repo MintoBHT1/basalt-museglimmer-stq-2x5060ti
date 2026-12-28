@@ -32,7 +32,9 @@ tags:
 
 ## 0. 最新完整测试结果（2026-12-28）
 
-作者同款 `basalt-bench` 标准矩阵、上游 parity/CPU 测试、`--kv int8` vs `--kv nvfp4`、以及与 PR #4358 作者数字的逐项对比：**[`bench/STANDARD_MATRIX_REPORT.md`](bench/STANDARD_MATRIX_REPORT.md)**。摘要：`99c4e97b` 候选词 head split 相对 P1 在 conv/struct/prose 上 +1.64% / +1.30% / +1.77%；`ctest -L cpu` 169/169 全通过；我们的 STQ + `--kv int8` 达到作者 NVFP4 decode 速度的 85.7% / 87.4% / 82.4%（每窗口慢 14.4–14.6%，来自 STQ 包内核而非双卡并行）。PR 跟进评论稿：`GITHUB_PR4358_FOLLOWUP.md`。
+作者同款 `basalt-bench` 标准矩阵、上游 parity/CPU 测试、`--kv int8` vs `--kv nvfp4`、以及与 PR #4358 作者数字的逐项对比：**[`bench/STANDARD_MATRIX_REPORT.md`](bench/STANDARD_MATRIX_REPORT.md)**。摘要：`ac0dfbb0` 候选词 head split 相对 P1 在 conv/struct/prose 上 +1.64% / +1.30% / +1.77%；`ctest -L cpu` 169/169 全通过；我们的 STQ + `--kv int8` 达到作者 NVFP4 decode 速度的 85.7% / 87.4% / 82.4%（每窗口慢 14.4–14.6%，来自 STQ 包内核而非双卡并行）。PR 跟进评论稿：`GITHUB_PR4358_FOLLOWUP.md`。
+- **评审后修复（2026-12-28）**：第三个提交更新为 `ac0dfbb0`，按 PR #4358 作者意见删除 `tree_window` 中卡 1 行的复制（只保留 `row1_`）；详见 `bench/STANDARD_MATRIX_REPORT.md` §4.6。
+
 
 ## 1. 我们提交了什么
 
@@ -42,7 +44,7 @@ tags:
 |---|---|---|---|
 | `648626e` `museglimmer: STQ_PAIR1 packs in two-card tensor mode` | STQ_PAIR1 dense 层双卡切分：qgkv 行带、gate/up 行半、attn_output/ffn_down 的 K 半；prompt 分块两卡并行（O/down 部分和用引擎已有的 packed prompt collective 过 `tp_allreduce`）；decode 窗口用 `tp_allreduce_f32` 交换 FP32 部分和 | 贪心输出与旧 tensor 路径一致 | 使 STQ pack 能在 `--gpu-mode tensor` 下运行（原来只能单卡 / split） |
 | `2ac1b9c` `museglimmer: fuse the decode all-reduce with add_norm_pack and ffn_end`（P1） | 把每层两次「all-reduce → 小 epilogue kernel」分别融成 1 个固定小 grid 内核：协议不变、epilogue 逐行复刻 `glue.cu` 的线程布局/求和树/舍入，部分和留在寄存器，不再写回 FP32 缓冲 | **bit-exact**（贪心 sha256 全等） | +0.3%～0.7%（取决于链路/负载；Gen5 下 +0.36% 文字 / +0.32% 代码） |
-| `99c4e97b` `museglimmer: score the main head on both cards (candidate words, STQ port)`（Head Split） | 把作者的候选词方案（`841d19ab75`，共同作者）移植到 `b9128949` 的 STQ：卡 0 算词表 `[0, 110592)`，卡 1 算 `[110592, 202048)`；卡 1 每行只回传前 k 个候选词（greedy 1、top-k ≤ 64），主卡合并两卡候选再抽；logprobs、bias、penalties、grammar mask、宽 top-k 时整行回退；`cut_rows` 适配 `b9128949` 的 non-rounds 规划 | **bit-exact**（3 项贪心 prompt + 5 路径逐字段与 P1 一致） | **+1.81–3.31% 文字 / +1.72–2.61% 代码**（按 pass 的 ABBA，`b9128949`，对比 P1；见 3.7） |
+| `ac0dfbb0` `museglimmer: score the main head on both cards (candidate words, STQ port)`（Head Split） | 把作者的候选词方案（`841d19ab75`，共同作者）移植到 `b9128949` 的 STQ：卡 0 算词表 `[0, 110592)`，卡 1 算 `[110592, 202048)`；卡 1 每行只回传前 k 个候选词（greedy 1、top-k ≤ 64），主卡合并两卡候选再抽；logprobs、bias、penalties、grammar mask、宽 top-k 时整行回退；`cut_rows` 适配 `b9128949` 的 non-rounds 规划 | **bit-exact**（3 项贪心 prompt + 5 路径逐字段与 P1 一致） | **+1.81–3.31% 文字 / +1.72–2.61% 代码**（按 pass 的 ABBA，`b9128949`，对比 P1；见 3.7） |
 
 > 还有一个 S3「MLP down-proj 两段式 beside 重叠」实验，功能 bit-exact 但 Gen4 −0.7%、Gen5 −0.2~−0.3%，**未包含在补丁/分支里**（`out_kernel` 仅 ~8–12 µs，传输 ~20 µs，无收益且负）。源码里只作为本地带开关的测试构建保留过，上游补丁已剔除。
 
@@ -138,7 +140,7 @@ basalt-headsplit.exe serve "%MODEL%" --python "%PY%" --alias muse393 ^
 
 作者提到他在 fork 的 `ours` 分支也有主 head 切分（`841d19ab75`，2026-12-23，13 文件，+414/−30，基于 `a246a92750`），希望先对比再提 PR 避免重复。代码层面与移植结果：
 
-| | 我们早先的 `52bfd8d`（已弃用） | 作者的 `ours` `841d19ab75` | **我们的移植 `99c4e97b`** |
+| | 我们早先的 `52bfd8d`（已弃用） | 作者的 `ours` `841d19ab75` | **我们的移植 `ac0dfbb0`** |
 |---|---|---|---|
 | 适用 pack | STQ_PAIR1 head 路径（`wgemm` + `softcap_rows(ld_out)`） | 仅 NVFP4：`window_gemm::cut_rows()` 只在 `Format::Nvfp4`、`n == 1`、`Store` 时返回非 0 | STQ_PAIR1，基于作者的提交 |
 | 每个窗口过 PCIe 的量 | 卡 1 整行 `[r0, V)` 回传卡 0：97,664 × f32 = 381.5 KiB/行（pinned D2H 再 2D H2D）；按实测 27.5/25.5 GB/s ≈28 µs/行，17 行窗口 ≈0.44 ms | 只回传每行前 k 个候选词（greedy k=1；采样 top-k ≤ 64），几百字节；采样器合并两张卡的候选表（`sampler_rows_share` / `first_words`）；只有回退场景（请求 logits、history/penalties、grammar mask、宽 top-k）才整行回传 | 同一候选词路径；STQ head（`wgemm` + `softcap_rows`），切分点 `r0 = draft_head_rows0`，`cut_rows` 适配 `b9128949` 的 non-rounds 规划 |
@@ -162,7 +164,7 @@ prompt 与流程同 3.1–3.2（`temperature=0`、`max_tokens=1024`、每轮 1 w
 
 两轮方向一致：文字 pass1 114.92 → 116.09（+1.01%），pass2 116.38 vs 115.44（+0.81%）；代码 pass1 132.89 → 134.31（+1.07%），pass2 134.37 vs 133.40（+0.73%）。四次 pass 的贪心输出完全一致（文字 `951888b63adf` / 代码 `ab5984bdd55b`）。绝对 tok/s 与 3.2 不同是因为会话不同；该 head 上 Head Split 收益（+0.8–0.9%）略小于 `ec81fa82` 上的 +1.2–1.3%，但方向一致且两个 prompt 都成立。原始 JSON：`bench/newhead/abba/`。
 
-### 3.7 `b9128949` 上的吞吐 ABBA：P1 vs P1 + 候选词主 head 切分（移植版 `99c4e97b`）
+### 3.7 `b9128949` 上的吞吐 ABBA：P1 vs P1 + 候选词主 head 切分（移植版 `ac0dfbb0`）
 
 流程与 prompt 同 3.1–3.2，每个 prompt 每轮 1 warmup + 6 rounds，顺序 A1-B1-B2-A2。按 pass 分别取中位数（6 样本），因为机器在 pass1 与 pass2 之间有约 5–8% 漂移，跨 pass 合并会被漂移干扰。原始 JSON：`bench/port_ab/`。
 

@@ -32,7 +32,9 @@ on two 16 GB GPUs.
 
 ## 0. Latest results (2026-12-28)
 
-Author-matched `basalt-bench` matrix, upstream parity/CPU tests, `--kv int8` vs `--kv nvfp4`, and a full side-by-side against PR #4358's author numbers: **[`bench/STANDARD_MATRIX_REPORT.md`](bench/STANDARD_MATRIX_REPORT.md)**. Summary: `99c4e97b` candidate-word head split adds +1.64% / +1.30% / +1.77% on conv/struct/prose over P1; `ctest -L cpu` 169/169 pass; our STQ + `--kv int8` reaches 85.7% / 87.4% / 82.4% of the author's NVFP4 decode rates (per-window +14.4–14.6%, attributable to the STQ pack's kernels, not tensor parallelism). PR follow-up draft: `GITHUB_PR4358_FOLLOWUP.md`.
+Author-matched `basalt-bench` matrix, upstream parity/CPU tests, `--kv int8` vs `--kv nvfp4`, and a full side-by-side against PR #4358's author numbers: **[`bench/STANDARD_MATRIX_REPORT.md`](bench/STANDARD_MATRIX_REPORT.md)**. Summary: `ac0dfbb0` candidate-word head split adds +1.64% / +1.30% / +1.77% on conv/struct/prose over P1; `ctest -L cpu` 169/169 pass; our STQ + `--kv int8` reaches 85.7% / 87.4% / 82.4% of the author's NVFP4 decode rates (per-window +14.4–14.6%, attributable to the STQ pack's kernels, not tensor parallelism). PR follow-up draft: `GITHUB_PR4358_FOLLOWUP.md`.
+- **Post-review fix (2026-12-28):** commit 3 is `ac0dfbb0`, with the `tree_window` card-1 row copy removed (`row1_` only); see `bench/STANDARD_MATRIX_REPORT.md` §4.6.
+
 
 ## 1. What we ship
 
@@ -42,7 +44,7 @@ Upstream PR #4358 implements two-card tensor mode for regular NVFP4, but **STQ_P
 |---|---|---|---|
 | `648626e` `museglimmer: STQ_PAIR1 packs in two-card tensor mode` | Shards STQ_PAIR1 dense layers across both cards (qgkv bands, gate/up row halves, K halves of attn_output/ffn_down); prompt chunks run on both cards in parallel (O/down partial sums go through the engine's existing packed prompt collective + `tp_allreduce`); decode windows exchange FP32 partial sums via `tp_allreduce_f32` | greedy output matches the old tensor path | makes STQ packs runnable under `--gpu-mode tensor` (previously single-card / split only) |
 | `2ac1b9c` `museglimmer: fuse the decode all-reduce with add_norm_pack and ffn_end` (P1) | Fuses each layer's two "all-reduce → tiny epilogue kernel" pairs into one fixed small-grid kernel: protocol unchanged, epilogue replicates `glue.cu` per-row thread layout / sum tree / rounding, partial sums stay in registers instead of being written back to an FP32 buffer | **bit-exact** (greedy sha256 identical) | +0.3%–0.7% depending on link/load; at Gen5 **+0.36% prose / +0.32% code** |
-| `99c4e97b` `museglimmer: score the main head on both cards (candidate words, STQ port)` (Head Split) | Port of the author's candidate-word design (`841d19ab75`, co-authored) onto STQ at `b9128949`: card 0 scores words `[0, 110592)` and card 1 `[110592, 202048)`; card 1 sends only each row's first k words (greedy 1, top-k ≤ 64), the main card draws from both lists; whole rows still cross on logprobs, bias, penalties, grammar masks or wide top-k; `cut_rows` adapted to `b9128949`'s non-rounds plans | **bit-exact** (3 greedy prompts + 5-path field comparison identical to P1) | **+1.81–3.31% prose / +1.72–2.61% code** (ABBA per pass, `b9128949`, vs P1; see 3.7) |
+| `ac0dfbb0` `museglimmer: score the main head on both cards (candidate words, STQ port)` (Head Split) | Port of the author's candidate-word design (`841d19ab75`, co-authored) onto STQ at `b9128949`: card 0 scores words `[0, 110592)` and card 1 `[110592, 202048)`; card 1 sends only each row's first k words (greedy 1, top-k ≤ 64), the main card draws from both lists; whole rows still cross on logprobs, bias, penalties, grammar masks or wide top-k; `cut_rows` adapted to `b9128949`'s non-rounds plans | **bit-exact** (3 greedy prompts + 5-path field comparison identical to P1) | **+1.81–3.31% prose / +1.72–2.61% code** (ABBA per pass, `b9128949`, vs P1; see 3.7) |
 
 > A fourth experiment S3 ("two-stage beside overlap of MLP down-proj") was functional and bit-exact but regressed: −0.7% on Gen4, −0.2~−0.3% on Gen5, so it is **not included in the patches/branch** (`out_kernel` is only ~8–12 µs vs ~20 µs of transfer, so there is no gain and it is net negative). It only exists in local switch-gated test builds and was dropped from the upstream patches.
 
@@ -138,7 +140,7 @@ Raw JSON and logs: `bench/newhead/` (smoke) and `bench/newhead/full/` (full qual
 
 The author noted he also has a main-head split on his fork's `ours` branch (`841d19ab75`, 2026-12-23, 13 files, +414/−30, based on `a246a92750`) and asked to compare before opening a duplicate PR. Code-level comparison:
 
-| | our earlier `52bfd8d` (superseded) | author's `ours` `841d19ab75` | **our port `99c4e97b`** |
+| | our earlier `52bfd8d` (superseded) | author's `ours` `841d19ab75` | **our port `ac0dfbb0`** |
 |---|---|---|---|
 | Pack formats | STQ_PAIR1 head path (`wgemm` + `softcap_rows(ld_out)`) | NVFP4 only: `window_gemm::cut_rows()` returns 0 unless `Format::Nvfp4`, `n == 1`, `Store` | STQ_PAIR1, based on the author's commit |
 | What crosses PCIe per window | whole rows `[r0, V)` from card 1 to card 0: 97,664 × f32 = 381.5 KiB per row (pinned D2H, then 2D H2D); ≈28 µs/row at the measured 27.5/25.5 GB/s, ≈0.44 ms for a 17-row window | only each row's first k words (greedy k=1; sampling top-k ≤ 64), a few hundred bytes; the sampler merges both cards' candidate lists (`sampler_rows_share` / `first_words`); whole rows only on fallback (requested logits, history/penalties, grammar mask, wide top-k) | same candidate-word path; STQ head (`wgemm` + `softcap_rows`), cut at `r0 = draft_head_rows0`, `cut_rows` adapted to `b9128949`'s non-rounds plans |
@@ -162,7 +164,7 @@ Same two prompts and procedure as 3.1–3.2 (`temperature=0`, `max_tokens=1024`,
 
 Per-pass direction agrees: prose pass 1 114.92 → 116.09 (+1.01%), pass 2 116.38 vs 115.44 (+0.81%); code pass 1 132.89 → 134.31 (+1.07%), pass 2 134.37 vs 133.40 (+0.73%). Greedy responses are identical across all four passes (`951888b63adf` prose / `ab5984bdd55b` code). Absolute tok/s differs from 3.2 because sessions differ; the Head Split gain on this head (+0.8–0.9%) is slightly smaller than on `ec81fa82` (+1.2–1.3%) but consistent in sign and across both prompts. Raw JSON: `bench/newhead/abba/`.
 
-### 3.7 Throughput ABBA on `b9128949`: P1 vs P1 + candidate-word head split (the port, `99c4e97b`)
+### 3.7 Throughput ABBA on `b9128949`: P1 vs P1 + candidate-word head split (the port, `ac0dfbb0`)
 
 Same procedure and prompts as 3.1–3.2, 1 warmup + 6 rounds per prompt per pass, order A1-B1-B2-A2. Pass-wise medians (6 samples) are reported because the machine drifted ~5–8% between pass 1 and pass 2; comparing across passes would conflate that drift. Raw JSON: `bench/port_ab/`.
 

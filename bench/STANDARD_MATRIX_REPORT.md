@@ -2,7 +2,7 @@
 
 本机：2×RTX 5060 Ti 16 GB，180 W，BIOS 手设双卡 Gen5 x8，无 P2P；驱动 610.88 / CUDA 13.3，构建 CUDA 12.8.93。
 模型：`Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt`（STQ_PAIR1，3.00bpw / Attn3.50）。
-引擎：P1 = `E:/AI/basalt/work/rebased/p1src/bin/basalt.exe`（b9128949 + STQ tensor + P1）；port = `E:/AI/basalt/work/rebased/port/bin/basalt.exe`（b9128949 + STQ tensor + P1 + `99c4e97b` 候选词 head split）。
+引擎：P1 = `E:/AI/basalt/work/rebased/p1src/bin/basalt.exe`（b9128949 + STQ tensor + P1）；port = `E:/AI/basalt/work/rebased/port/bin/basalt.exe`（b9128949 + STQ tensor + P1 + `ac0dfbb0` 候选词 head split）。
 
 ## 1. `--kv nvfp4` 与 `--kv int8` 哪个更好
 
@@ -46,7 +46,7 @@ basalt-bench --engine ENGINE --model <STQ-3.00bpw-Attn3.50.basalt> --seed 7 \
 
 ABBA 均值（A1/A2 vs B1/B2，均 `--kv int8`）：
 
-| 项目 | P1 | port (`99c4e97b`) | 变化 |
+| 项目 | P1 | port (`ac0dfbb0`) | 变化 |
 |---|---:|---:|---:|
 | conv | 116.25 tok/s | 118.15 tok/s | **+1.64%** |
 | struct | 443.12 tok/s | 448.89 tok/s | **+1.30%** |
@@ -79,7 +79,7 @@ GPU parity（`BASALT_MUSEGLIMMER_PACK` 指向 STQ 包）：
 
 ## 4. 与作者 PR #4358 详细对比
 
-可比性：命令参数完全一致（seed 7、conv/struct/prose、16K/65K、max-running 8、spec 16、vram-reserve 1024、vision、180 W、2×16 GB、无 P2P）。差异在**模型量化包与 KV 格式**：作者用 `Muse-Glimmer-1.5-30B-NVFP4.basalt` + `--kv nvfp4`（`dd14b657e`/`bfe949eee`），我们用 `STQ-3.00bpw-Attn3.50.basalt` + `--kv int8`（`b9128949` + STQ tensor + P1 + `99c4e97b`）。链路方面我们反而更好（双 Gen5 x8、AR 41 µs；作者 1×Gen5 x8 + 1×Gen4 x4 behind chipset）。
+可比性：命令参数完全一致（seed 7、conv/struct/prose、16K/65K、max-running 8、spec 16、vram-reserve 1024、vision、180 W、2×16 GB、无 P2P）。差异在**模型量化包与 KV 格式**：作者用 `Muse-Glimmer-1.5-30B-NVFP4.basalt` + `--kv nvfp4`（`dd14b657e`/`bfe949eee`），我们用 `STQ-3.00bpw-Attn3.50.basalt` + `--kv int8`（`b9128949` + STQ tensor + P1 + `ac0dfbb0`）。链路方面我们反而更好（双 Gen5 x8、AR 41 µs；作者 1×Gen5 x8 + 1×Gen4 x4 behind chipset）。
 
 ### 4.1 绝对速度（作者 `--gpu 0,1` tensor ABBA 均值 vs 我们 port ABBA 均值）
 
@@ -98,7 +98,7 @@ GPU parity（`BASALT_MUSEGLIMMER_PACK` 指向 STQ 包）：
 | 优化 | 作者 PR #4358 | 我们 |
 |---|---|---|
 | 真双卡 tensor vs 单卡 split | conv 1.76×、struct 1.57×、prose 1.99×、8 并发 1.62×；prompt 慢 3–11% | 全量质量套件（417 会话）墙钟 split 1316.5 s → tensor 914.8 s（1.44×） |
-| 候选词 head split / 相对前代 tensor | 相对 #3814 tensor：conv 1.19×、struct 1.24×、prose 1.28×、prompt 1.62–1.76× | 移植作者 `841d19ab75` 到 STQ 后，P1 → `99c4e97b` ABBA：conv +1.64%、struct +1.30%、prose +1.77%、pp16k −1.43%、pp65k +1.22% |
+| 候选词 head split / 相对前代 tensor | 相对 #3814 tensor：conv 1.19×、struct 1.24×、prose 1.28×、prompt 1.62–1.76× | 移植作者 `841d19ab75` 到 STQ 后，P1 → `ac0dfbb0` ABBA：conv +1.64%、struct +1.30%、prose +1.77%、pp16k −1.43%、pp65k +1.22% |
 
 ### 4.3 质量（417 会话 / 322,164 行，`--kv int8 --spec 0`，对 BF16 参考）
 
@@ -112,3 +112,23 @@ GPU parity（`BASALT_MUSEGLIMMER_PACK` 指向 STQ 包）：
 ### 4.4 测试覆盖
 
 `ctest -L cpu`：作者 184/184（更新 head），我们 169/169（b912 分支测试集少 15 项），均全通过；`museglimmer_tensor_parity` 均 38 checks ok。作者额外跑了 Python 4431 passed、`kv_nvfp4_parity` 232 ok、`attn_decode_parity` 52 ok、`skip_resume` 15 ok；我们跑齐 attn/glue/stq_dense/stq_prompt、draft、batch_draft_tensor、kv_state，仅单卡 `batch_draft` 因桌面占 GPU0 差 83 MiB 被启动检查拒绝、`draft_tensor` 按上游限制只认 NVFP4 包而跳过。
+
+### 4.5 配对 KLD 标准误（回应作者统计问题）
+
+作者指出 `0.113232 ± 0.003244` 是单侧在 417 个会话间重采样的离散度，两侧共享；配对差应逐会话重采样。用仓库 `tools/quality_suite/score.py` 的 paired 模式（把两份 `quality_rows.txt` 按会话拆成 417 份，`--role assistant --boot 2000`）复算：
+
+| 指标 | split | tensor | tensor − split（配对） | 配对 SE | 未配对 SE |
+|---|---:|---:|---:|---:|---:|
+| mean KLD | 0.113232 | 0.113070 | −0.000162 | **0.000064** | 0.004556 |
+| top-1 | 89.6981% | 89.7043% | +0.000062 | 0.000154 | 0.003757 |
+
+配对 SE 比未配对小约 71 倍；tensor 的 mean KLD 比 split 低 `0.000162 ± 0.000064`（约 −2.5σ），方向是 tensor 略好、不是回退。对照作者 NVFP4 包上 tensor vs split 的 `+0.000016 ± 0.000090`（配对 SE 0.00009），两者都是配对后误差棒极小的量级，STQ 的差值甚至略偏向 tensor。
+
+### 4.6 作者代码审查后的 `tree_window` 修复（commit `ac0dfbb0`）
+
+作者阅读 `99c4e97b` 指出：`tree_window` 对移动行同时做了 `row1_[k] = tc.path[k]` 和把卡 1 的 `logits1_` 从 `tc.path[k]` 复制到 `k`，两者只能留一个；否则之后的 `whole_rows(k)` 按 `row1_[k]` 读 `logits1_[path[k]]`，而该位置可能已被后面的行复制覆盖（如 path=0,2,3：k=1 读 place 2，k=2 又把 node 3 写进 place 2）。作者 `841d19ab75` 只设 `row1_`、不移动卡 1 的行。
+
+已按此修复：`session_decode.cpp` 的 `tree_window` 删除 `logits1_` 复制段（只保留 `row1_[k] = tc.path[k]`），修复并入第三个提交，GitHub 分支新提交 `ac0dfbb0`；本地 `port/bin/basalt.exe` 重新编译。修复后重跑常规/JSON schema/工具调用/GBNF（含 grammar 拒绝重采样）请求，输出与 P1 逐字段一致。
+
+说明：修复前的调试日志确认该路径可达——例如 tree `path=0,1,3,8,9,10,11,12,13,15`（L=10）后 `whole_rows(row0=2, row1=3)`，旧版会读到被 k=3 覆盖后的 node 8 卡 1 词；但该次 redraw 选中的是小写英文 token（卡 0 词表段 `[0,110592)`），所以最终 token 未变。只有重选 token 落在卡 1 词表段（`[110592,202048)`，如 `巴黎` 130876、`Москва` 123852）时才会改变输出；这也是作者所说“普通 greedy 不一定触发、grammar 下整行重采样才触发”的机制。
+

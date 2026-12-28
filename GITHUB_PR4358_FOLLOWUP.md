@@ -10,7 +10,7 @@ Post as a new comment on https://github.com/jesdga95/basalt/pull/4358 (browser p
 **Updated branch (3 commits on `b9128949`):** https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor
 - `648626e` STQ_PAIR1 packs in two-card tensor mode
 - `2ac1b9c` fuse the decode all-reduce with `add_norm_pack` / `ffn_end` (STQ decode path)
-- `99c4e97b` score the main head on both cards — your candidate-word design ported to STQ (`Co-authored-by: Anonym0usWork1221`)
+- `ac0dfbb0` score the main head on both cards — your candidate-word design ported to STQ (`Co-authored-by: Anonym0usWork1221`)
 
 **1. Full quality-suite / KLD gate: STQ tensor vs split** (`--gpu 0,1 --kv int8 --spec 0`, 417 conversations / 322,164 assistant rows, `ref_glimmer15_bf16_assistant.safetensors`, same model pack both sides):
 
@@ -25,7 +25,7 @@ Post as a new comment on https://github.com/jesdga95/basalt/pull/4358 (browser p
 
 Paired difference in mean KLD is `-0.000162`, far inside the `±0.0032` error bar; the smoke slice (21 conv / 20,894 rows) agreed too (`0.119382` vs `0.119009`, Δ `-0.000373`). Greedy outputs are bit-identical to the P1 reference on the three fixed prompts (`5dd272b4f316` / `19581e27de7c` / `0daadf7a5631`) and both `--max-running 2` concurrent responses also hash to `5dd272b4f316`. Engine log: `weights: 10.47 GiB of STQ_PAIR1 tensor-sharded across 2 cards`, `layers 0-51 (tensor shard 0/2)` and `(tensor shard 1/2)`, `STQ all-reduce over host memory, 425984 FP32 decode / 13631488 packed prompt values`. Raw JSON + engine logs are under `bench/newhead/` and `bench/newhead/full/`.
 
-**2. Main head split: your `841d19ab75` is the design; we ported it to STQ as `99c4e97b` (our old whole-row `52bfd8d` is dropped as a PR candidate)**
+**2. Main head split: your `841d19ab75` is the design; we ported it to STQ as `ac0dfbb0` (our old whole-row `52bfd8d` is dropped as a PR candidate)**
 
 Your version only runs on NVFP4 (`cut_rows()` requires `Format::Nvfp4`, `n == 1`, `Store`); the STQ head uses `wgemm` + `softcap_rows` and card 1 already holds `[draft_head_rows0, V)` rows for the drafts. Our port keeps your candidate-word scheme (`first_words` / `place_words` / `RowWord`, narrow draws greedy 1 / top-k ≤ 64, whole rows on logprobs, bias, penalties, grammar masks, wide top-k) and adapts `cut_rows` to `b9128949`'s non-rounds plans (both parts keep the same K slices as the whole). `first1 = 110592` (816 × 128 tile round), `n1 = 91456`; card 0 words `[0, 110592)`, card 1 `[110592, 202048)`.
 
@@ -43,7 +43,7 @@ So the candidate-word port gives ≈+1.7–3.3% vs P1 (our old whole-row `52bfd8
 
 **3. Your standard `basalt-bench` matrix and upstream tests on our STQ port**
 
-Using your exact benchmark command (`--seed 7 -t conv,struct,prose -p 16384,65536 --gpu 0,1 --gpu-mode tensor --max-context 524288 --max-running 8 --spec 16 --vram-reserve-mib 1024 --vision`) with our STQ pack and `--kv int8`, ABBA (P1 → `99c4e97b` port):
+Using your exact benchmark command (`--seed 7 -t conv,struct,prose -p 16384,65536 --gpu 0,1 --gpu-mode tensor --max-context 524288 --max-running 8 --spec 16 --vram-reserve-mib 1024 --vision`) with our STQ pack and `--kv int8`, ABBA (P1 → `ac0dfbb0` port):
 
 | | conv | struct | prose | pp16384 | pp65536 |
 |---|---:|---:|---:|---:|---:|
@@ -68,7 +68,7 @@ Config, patches against `b9128949`, bilingual README (EN/ZH) and raw data: https
 **更新后的分支（基于 `b9128949` 的 3 个提交）**：https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor
 - `648626e` STQ_PAIR1 packs in two-card tensor mode
 - `2ac1b9c` fuse the decode all-reduce with `add_norm_pack` / `ffn_end`（仅 STQ decode 路径）
-- `99c4e97b` score the main head on both cards —— 你的候选词方案移植到 STQ（`Co-authored-by: Anonym0usWork1221`）
+- `ac0dfbb0` score the main head on both cards —— 你的候选词方案移植到 STQ（`Co-authored-by: Anonym0usWork1221`）
 
 **1. 完整 quality suite / KLD gate：STQ tensor vs split**（`--gpu 0,1 --kv int8 --spec 0`，417 会话 / 322,164 assistant 行，`ref_glimmer15_bf16_assistant.safetensors`，两侧同一模型 pack）：
 
@@ -83,7 +83,7 @@ Config, patches against `b9128949`, bilingual README (EN/ZH) and raw data: https
 
 mean KLD 配对差 `-0.000162`，远小于 `±0.0032` 误差棒；smoke（21 会话 / 20,894 行）也一致（`0.119382` vs `0.119009`，Δ `-0.000373`）。三项固定 prompt 贪心输出与 P1 参考逐位一致（`5dd272b4f316` / `19581e27de7c` / `0daadf7a5631`），`--max-running 2` 双并发两路也都是 `5dd272b4f316`。引擎日志：`weights: 10.47 GiB of STQ_PAIR1 tensor-sharded across 2 cards`，`layers 0-51 (tensor shard 0/2)` 与 `(tensor shard 1/2)`，`STQ all-reduce over host memory, 425984 FP32 decode / 13631488 packed prompt values`。原始 JSON 与引擎日志在 `bench/newhead/` 与 `bench/newhead/full/`。
 
-**2. 主 head 双卡切分：以你的 `841d19ab75` 为方案，我们把它移植到 STQ 成 `99c4e97b`（旧的整行 `52bfd8d` 不再作为 PR 候选）**
+**2. 主 head 双卡切分：以你的 `841d19ab75` 为方案，我们把它移植到 STQ 成 `ac0dfbb0`（旧的整行 `52bfd8d` 不再作为 PR 候选）**
 
 你的版本只能跑 NVFP4（`cut_rows()` 要求 `Format::Nvfp4`、`n == 1`、`Store`）；STQ head 走 `wgemm` + `softcap_rows`，卡 1 本来就持有 `[draft_head_rows0, V)` 的行供 draft 使用。我们的移植保留你的候选词方案（`first_words` / `place_words` / `RowWord`，窄采样 greedy 1 / top-k ≤ 64，logprobs、bias、penalties、grammar mask、宽 top-k 时整行回退），并把 `cut_rows` 适配到 `b9128949` 的 non-rounds 规划（前后两段与整矩阵取相同 K 切片）。`first1 = 110592`（816 × 128 tile 取整），`n1 = 91456`；卡 0 词表 `[0, 110592)`，卡 1 `[110592, 202048)`。
 
@@ -101,7 +101,7 @@ mean KLD 配对差 `-0.000162`，远小于 `±0.0032` 误差棒；smoke（21 会
 
 **3. 用你的标准 `basalt-bench` 矩阵与上游测试验证我们的 STQ 移植**
 
-照抄你 PR 的命令（`--seed 7 -t conv,struct,prose -p 16384,65536 --gpu 0,1 --gpu-mode tensor --max-context 524288 --max-running 8 --spec 16 --vram-reserve-mib 1024 --vision`），仅换 STQ 包与 `--kv int8`，ABBA（P1 → `99c4e97b` port）：
+照抄你 PR 的命令（`--seed 7 -t conv,struct,prose -p 16384,65536 --gpu 0,1 --gpu-mode tensor --max-context 524288 --max-running 8 --spec 16 --vram-reserve-mib 1024 --vision`），仅换 STQ 包与 `--kv int8`，ABBA（P1 → `ac0dfbb0` port）：
 
 | | conv | struct | prose | pp16384 | pp65536 |
 |---|---:|---:|---:|---:|---:|
