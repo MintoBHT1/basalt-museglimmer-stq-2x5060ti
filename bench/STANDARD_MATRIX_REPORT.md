@@ -99,8 +99,8 @@ GPU parity（`BASALT_MUSEGLIMMER_PACK` 指向 STQ 包）：
 
 | 优化 | 作者 PR #4358 | 我们 |
 |---|---|---|
-| 真双卡 tensor vs 单卡 split | conv 1.76×、struct 1.57×、prose 1.99×、8 并发 1.62×；prompt 慢 3–11% | 全量质量套件（417 会话）墙钟 split 1316.5 s → tensor 914.8 s（1.44×） |
-| 候选词 head split / 相对前代 tensor | 相对 #3814 tensor：conv 1.19×、struct 1.24×、prose 1.28×、prompt 1.62–1.76× | 移植作者 `841d19ab75` 到 STQ 后，P1 → `ac0dfbb0` ABBA：conv +1.64%、struct +1.30%、prose +1.77%、pp16k −1.43%、pp65k +1.22% |
+| 真双卡 tensor vs 官方 split | 当前 PR 正文（`898063148` vs main split `4e57c772e`）：conv 1.46×、struct 1.54×、prose 1.61×、单窗口 ms 1.56×、8 并发 1.28–1.37×、prompt 慢 2–11%。作者注明早先 1.6–2.0× / 1.76× / 1.99× 是旧数据：main 的 split 后来因 #4304 变快（多请求同时用两卡、chat 窗口保留更多 draft） | 全量质量套件墙钟 split 1316.5 s → tensor 914.8 s（1.44×）；本次 PR1 ABBA（`8b7222076` 同 exe，A=split、B=tensor）：conv 1.28×、struct 1.30×、prose 1.29×、单窗口 1.28×、pp16k 1.14×、pp65k 1.21×；单流 prompt prose 1.45×、code 1.27× |
+| 候选词 head split / 相对前代 tensor | 相对 #3814 tensor：conv 1.19×、struct 1.24×、prose 1.28×、8 并发 1.34×、prompt 1.6–1.8× | 移植作者 `841d19ab75` 到 STQ 后，P1 → `ac0dfbb0` ABBA：conv +1.64%、struct +1.30%、prose +1.77%、pp16k −1.43%、pp65k +1.22% |
 
 ### 4.3 质量（417 会话 / 322,164 行，`--kv int8 --spec 0`，对 BF16 参考）
 
