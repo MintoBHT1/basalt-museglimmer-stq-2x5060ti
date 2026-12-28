@@ -47,6 +47,7 @@ Side-by-side vs PR #4358's NVFP4 + `--kv nvfp4` tensor (137.85 / 513.75 / 102.55
 Upstream tests: `ctest -L cpu` **169/169 pass**; `museglimmer_tensor_parity` (38 checks incl. `--bench`), `attn_parity`, `glue_parity`, `stq_dense_parity`, `stq_prompt_parity`, `draft`, `batch_draft_tensor`, `kv_state` all pass with the STQ pack. `--kv int8` beats `--kv nvfp4` on KVD quality, speed and memory (27.6 vs 42.7 KiB/token), so serving keeps `--kv int8`. Details in `bench/STANDARD_MATRIX_REPORT.md` §1–§4.
 - **Post-review fix (2026-12-28):** branch commit 3 updated to `ac0dfbb0` — removed the card 1 row copy in `tree_window` (only `row1_` is set now), per PR #4358 review; details in `bench/STANDARD_MATRIX_REPORT.md` §4.6.
 - **Rebased (2026-12-28):** branch rebased onto author head `47926217c` per PR #4358 review — commits are now `1d5ec0265` / `8b7222076` / `63e6b93ef`; the `tree_window` fix is kept; STQ prompt path routes token/position staging through `PromptPath::stage` and prompt errors through `Session::drain_split_prompt_error`. Rebuilt; 3 greedy hashes, seeded top-k (20/100), logprobs and GBNF outputs equal P1. Details: `bench/STANDARD_MATRIX_REPORT.md` §4.7.
+- **Rebased ABBA (2026-12-28):** on author head `47926217c`, baseline `8b7222076` vs candidate `63e6b93ef` (clean session 2): `basalt-bench` conv **+3.09%**, struct **+2.57%**, prose **+2.63%** (ms/window −3.00 / −2.51 / −2.56%), prefill flat; prose/code prompt ABBA **+2.44% / +2.62%**; power limit 180 W on both GPUs; raw JSON and logs in `bench/rebase_abba/` (report §4.8).
 
 
 ## 1. What we ship

@@ -151,3 +151,26 @@ GPU parity（`BASALT_MUSEGLIMMER_PACK` 指向 STQ 包）：
 | GBNF（含 grammar 重采样） | 与 P1 一致 |
 
 日志与对比 JSON：`E:/AI/basalt/work/rebased/rebase_test/`（`rebase_compare.json`、`rebase_compare_gbnf.json`、`serve_*.log`）。测试期间临时停 8000 生产，结束后已恢复 `basalt-headsplit.exe` 并确认 `loaded: true`。
+
+### 4.8 Rebase 后提交上的 ABBA（作者要求重测，2026-12-28 晚）
+
+作者审阅 `63e6b93ef` 后要求按 `CONTRIBUTING.md` 在 rebase 后提交上重做 ABBA，并给出候选/基线精确提交、功耗墙和原始输出。已按同款 `basalt-bench` 命令做两轮 ABBA（A1 P1 → B1 候选 → B2 候选 → A2 P1，4 次按顺序）：基线 `8b7222076`（P1），候选 `63e6b93ef`（候选词 head split + `tree_window` 修复），两者都在 `47926217c` 上构建；功耗墙双卡均 180 W；`--gpu 0,1 --gpu-mode tensor --kv int8 --max-context 524288 --max-running 8 --spec 16 --vram-reserve-mib 1024 --vision --seed 7 -t conv,struct,prose -p 16384,65536`；稠密模型无专家分层。
+
+第 2 轮（同版本重复误差 ≤0.3%，作为主证据）：
+
+| 指标 | A1 P1 | B1 候选 | B2 候选 | A2 P1 | P1 均值 | 候选均值 | 变化 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| conv tok/s | 117.22 | 120.89 | 120.58 | 116.99 | 117.11 | 120.73 | **+3.09%** |
+| struct tok/s | 446.17 | 456.28 | 457.64 | 444.86 | 445.51 | 456.96 | **+2.57%** |
+| prose tok/s | 83.43 | 85.84 | 85.80 | 83.81 | 83.62 | 85.82 | **+2.63%** |
+| pp16384 tok/s | 2069.80 | 2068.51 | 2071.88 | 2069.28 | 2069.54 | 2070.20 | +0.03% |
+| pp65536 tok/s | 1817.93 | 1820.80 | 1820.34 | 1820.34 | 1819.13 | 1820.57 | +0.08% |
+| conv ms/window | 33.673 | 32.653 | 32.736 | 33.740 | 33.707 | 32.695 | −3.00% |
+| struct ms/window | 34.704 | 33.934 | 33.834 | 34.806 | 34.755 | 33.884 | −2.51% |
+| prose ms/window | 33.677 | 32.733 | 32.748 | 33.526 | 33.602 | 32.741 | −2.56% |
+
+第 2 轮 prose/code prompt ABBA（temperature 0、max_tokens 1024、每 prompt 每 pass 1 warmup+6 rounds、`--max-running 2`，按 pass 中位）：prose P1 142.97/143.13 → 候选 146.79/146.29（**+2.44%**）；code P1 128.86/128.50 → 候选 132.26/131.83（**+2.62%**）。
+
+第 1 轮在同一晚更早，机器在会话内出现约 6–7% 的向下漂移（P1 A1→A2：conv 123.91→115.42、struct 467.28→438.08、prose 87.20→82.31），因此矩阵均值偏高（+4.54/+5.20/+3.31%），prompt ABBA 噪声大（prose +0.83%、code −0.95%）。两轮原始 JSON、引擎/draft 日志、每 2 秒功耗采样都在 `bench/rebase_abba/`，主证据采用第 2 轮。
+
+备注：引擎自报提交带 `-dirty`，因本地 CUDA 12.8 构建有 3 个不在提交内的兼容改动（`vmm.cpp`、`window_gemm.cuh`、`release.yml`），提交本身即上述精确哈希。

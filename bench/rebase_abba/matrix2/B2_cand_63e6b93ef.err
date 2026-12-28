@@ -1,0 +1,9 @@
+basalt-bench: starting E:/AI/basalt/work/rebased/port/bin/basalt-63e6b93ef.exe (log: E:/AI/basalt/work/rebased/bench_matrix_rebase2/logs_B2_cand_63e6b93ef\engine.log)
+basalt-bench: loading 3.1 GiB
+basalt-bench: loading weights 3.1 / 3.1 GiB done (2 s)
+basalt-bench: engine ready in 14 s
+  run 1 conv    120.6 tok/s, 1200 tokens
+  run 1 struct  457.6 tok/s, 6178 tokens
+  run 1 prose   85.8 tok/s, 1093 tokens
+  run 1 pp16384 16546 tokens, 2072 t/s engine, 2064 t/s wall
+  run 1 pp65536 65698 tokens, 1820 t/s engine, 1818 t/s wall

@@ -35,6 +35,7 @@ tags:
 作者同款 `basalt-bench` 标准矩阵、上游 parity/CPU 测试、`--kv int8` vs `--kv nvfp4`、以及与 PR #4358 作者数字的逐项对比：**[`bench/STANDARD_MATRIX_REPORT.md`](bench/STANDARD_MATRIX_REPORT.md)**。摘要：`ac0dfbb0` 候选词 head split 相对 P1 在 conv/struct/prose 上 +1.64% / +1.30% / +1.77%；`ctest -L cpu` 169/169 全通过；我们的 STQ + `--kv int8` 达到作者 NVFP4 decode 速度的 85.7% / 87.4% / 82.4%（每窗口慢 14.4–14.6%，来自 STQ 包内核而非双卡并行）。PR 跟进评论稿：`GITHUB_PR4358_FOLLOWUP.md`。
 - **评审后修复（2026-12-28）**：第三个提交更新为 `ac0dfbb0`，按 PR #4358 作者意见删除 `tree_window` 中卡 1 行的复制（只保留 `row1_`）；详见 `bench/STANDARD_MATRIX_REPORT.md` §4.6。
 - **Rebase（2026-12-28）**：按 PR #4358 评审意见把分支重基到作者 head `47926217c`，提交变为 `1d5ec0265` / `8b7222076` / `63e6b93ef`；保留 `tree_window` 修复；STQ prompt 路径的 token/position 暂存统一走 `PromptPath::stage`，prompt 异常交给 `Session::drain_split_prompt_error`。重新编译后 3 项贪心 hash、seeded top-k（20/100）、logprobs、GBNF 输出均与 P1 一致，详见 `bench/STANDARD_MATRIX_REPORT.md` §4.7。
+- **Rebase 后 ABBA（2026-12-28）**：在作者 head `47926217c` 上，基线 `8b7222076` vs 候选 `63e6b93ef`（第 2 轮稳定会话）：`basalt-bench` conv **+3.09%**、struct **+2.57%**、prose **+2.63%**（ms/window −3.00 / −2.51 / −2.56%），prefill 持平；prose/code prompt ABBA **+2.44% / +2.62%**；双卡功耗墙 180 W；原始 JSON/日志在 `bench/rebase_abba/`（报告 §4.8）。
 
 
 ## 1. 我们提交了什么

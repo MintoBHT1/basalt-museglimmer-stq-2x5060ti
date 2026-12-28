@@ -1,0 +1,25 @@
+=== START A1_P1_8b7222076 (int8) 22:07:48 ===
+=== DONE A1_P1_8b7222076 exit=0 22:09:24 ===
+  run 1 struct  467.3 tok/s, 6178 tokens
+  run 1 prose   87.2 tok/s, 1093 tokens
+  run 1 pp16384 16546 tokens, 2135 t/s engine, 2125 t/s wall
+  run 1 pp65536 65698 tokens, 1860 t/s engine, 1857 t/s wall
+=== START B1_cand_63e6b93ef (int8) 22:09:24 ===
+=== DONE B1_cand_63e6b93ef exit=0 22:11:00 ===
+  run 1 struct  483.0 tok/s, 6178 tokens
+  run 1 prose   90.5 tok/s, 1093 tokens
+  run 1 pp16384 16546 tokens, 2138 t/s engine, 2129 t/s wall
+  run 1 pp65536 65698 tokens, 1835 t/s engine, 1833 t/s wall
+=== START B2_cand_63e6b93ef (int8) 22:11:00 ===
+=== DONE B2_cand_63e6b93ef exit=0 22:12:38 ===
+  run 1 struct  469.4 tok/s, 6178 tokens
+  run 1 prose   84.6 tok/s, 1093 tokens
+  run 1 pp16384 16546 tokens, 2014 t/s engine, 2003 t/s wall
+  run 1 pp65536 65698 tokens, 1767 t/s engine, 1765 t/s wall
+=== START A2_P1_8b7222076 (int8) 22:12:38 ===
+=== DONE A2_P1_8b7222076 exit=0 22:14:19 ===
+  run 1 struct  438.1 tok/s, 6178 tokens
+  run 1 prose   82.3 tok/s, 1093 tokens
+  run 1 pp16384 16546 tokens, 2014 t/s engine, 2006 t/s wall
+  run 1 pp65536 65698 tokens, 1768 t/s engine, 1766 t/s wall
+MATRIX_REBASE_DONE

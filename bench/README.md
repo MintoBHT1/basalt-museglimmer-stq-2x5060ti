@@ -21,3 +21,4 @@ All runs: `temperature=0`, `max_tokens=1024`, two prompts (prose = tensor-parall
 - `../GITHUB_PR4358_FOLLOWUP.md` — bilingual follow-up comment draft for PR #4358, including these numbers.
 
 - Rebased 2026-12-28: the branch now sits on author head `47926217c` with commits `1d5ec0265` / `8b7222076` / `63e6b93ef`; the JSON/log runs in this folder were measured on the pre-rebase `b9128949` build (`ac0dfbb0`), verification of the rebased build is in `STANDARD_MATRIX_REPORT.md` §4.7.
+- Rebased ABBA (2026-12-28): `bench/rebase_abba/` — baseline `8b7222076` vs candidate `63e6b93ef` on `47926217c`; clean session 2: conv +3.09%, struct +2.57%, prose +2.63%, prefill flat; raw JSON/logs included.
