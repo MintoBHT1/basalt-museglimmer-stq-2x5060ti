@@ -174,3 +174,28 @@ GPU parity（`BASALT_MUSEGLIMMER_PACK` 指向 STQ 包）：
 第 1 轮在同一晚更早，机器在会话内出现约 6–7% 的向下漂移（P1 A1→A2：conv 123.91→115.42、struct 467.28→438.08、prose 87.20→82.31），因此矩阵均值偏高（+4.54/+5.20/+3.31%），prompt ABBA 噪声大（prose +0.83%、code −0.95%）。两轮原始 JSON、引擎/draft 日志、每 2 秒功耗采样都在 `bench/rebase_abba/`，主证据采用第 2 轮。
 
 备注：引擎自报提交带 `-dirty`，因本地 CUDA 12.8 构建有 3 个不在提交内的兼容改动（`vmm.cpp`、`window_gemm.cuh`、`release.yml`），提交本身即上述精确哈希。
+
+### 4.9 PR1 的 split vs tensor ABBA（作者要求，2026-12-28 深夜）
+
+作者 15:16Z 回复指出：上面的 ABBA 数字属于 `63e6b93ef`（第二/第三个提交），而第一个 PR（`1d5ec0265` + `8b7222076`）的主张是 **STQ tensor 模式 vs STQ split 模式**，需要同样四次顺序、以 `--gpu-mode split` 为基线的 ABBA；同时要求在第一个 PR 的说明里点名三处 CUDA 12.8 本地改动。
+
+同一 exe `basalt-p1-8b7222076.exe`（`8b7222076`）只改 `--gpu-mode`（A = `split`，B = `tensor`），`basalt-bench` 命令与 §4.8 相同（`--seed 7 -t conv,struct,prose -p 16384,65536 --gpu 0,1 --kv int8 --max-context 524288 --max-running 8 --spec 16 --vram-reserve-mib 1024 --vision`），双卡 180 W，跑前停掉 8000 生产服务，A1 → B1 → B2 → A2：
+
+| 指标 | A1 split | B1 tensor | B2 tensor | A2 split | split 均值 | tensor 均值 | 变化 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| conv tok/s | 91.55 | 115.97 | 116.82 | 90.98 | 91.27 | 116.39 | **+27.53%** |
+| struct tok/s | 340.04 | 440.69 | 444.11 | 338.22 | 339.13 | 442.40 | **+30.45%** |
+| prose tok/s | 64.58 | 82.72 | 83.17 | 63.82 | 64.20 | 82.95 | **+29.20%** |
+| pp16384 tok/s | 1800.44 | 2024.97 | 2067.99 | 1792.44 | 1796.44 | 2046.48 | **+13.92%** |
+| pp65536 tok/s | 1490.76 | 1777.01 | 1816.82 | 1486.04 | 1488.40 | 1796.91 | **+20.73%** |
+| conv ms/window | 43.401 | 34.039 | 33.791 | 43.675 | 43.538 | 33.915 | −22.10% |
+| struct ms/window | 45.035 | 35.135 | 34.865 | 45.276 | 45.156 | 35.000 | −22.49% |
+| prose ms/window | 43.260 | 33.967 | 33.783 | 43.777 | 43.519 | 33.875 | −22.16% |
+
+同版本重复误差：split ≤1.2%，tensor ≤2.2%。draft 接受率 seq：conv 20.0% vs 19.8%、struct 96.0% vs 97.2%、prose 12.0% vs 12.1%；两种模式并非逐位一致（求和顺序不同），生成 token 数略有差异（conv 1049 vs 1200、struct 6202 vs 6178、prose 1084 vs 1093）。
+
+Prompt ABBA（temperature 0、max_tokens 1024、1 warmup + 6 rounds、`--max-running 2`、`--max-context 1048576`，按 pass 中位）：prose split 98.32/98.34 → tensor 142.51/142.61（**+44.98%**）；code split 100.34/100.37 → tensor 127.88/127.99（**+27.48%**）。
+
+原始 JSON、`.err`、引擎/draft 日志、功耗采样与脚本在 `bench/pr1_split_tensor_abba/`。
+
+第一个 PR 说明需点名的三处 CUDA 12.8 本地改动（不在提交内）：`src/core/vmm.cpp`（CUDA 13 属性常量）、`src/kernels/cuda/window_gemm.cuh`（256-bit load 降级为两次 16B load）、`.github/workflows/release.yml`（CUDA 版本）；上游官方构建用 CUDA 13 工具链，不需要这三处。

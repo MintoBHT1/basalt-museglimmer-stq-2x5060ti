@@ -48,6 +48,7 @@ Upstream tests: `ctest -L cpu` **169/169 pass**; `museglimmer_tensor_parity` (38
 - **Post-review fix (2026-12-28):** branch commit 3 updated to `ac0dfbb0` — removed the card 1 row copy in `tree_window` (only `row1_` is set now), per PR #4358 review; details in `bench/STANDARD_MATRIX_REPORT.md` §4.6.
 - **Rebased (2026-12-28):** branch rebased onto author head `47926217c` per PR #4358 review — commits are now `1d5ec0265` / `8b7222076` / `63e6b93ef`; the `tree_window` fix is kept; STQ prompt path routes token/position staging through `PromptPath::stage` and prompt errors through `Session::drain_split_prompt_error`. Rebuilt; 3 greedy hashes, seeded top-k (20/100), logprobs and GBNF outputs equal P1. Details: `bench/STANDARD_MATRIX_REPORT.md` §4.7.
 - **Rebased ABBA (2026-12-28):** on author head `47926217c`, baseline `8b7222076` vs candidate `63e6b93ef` (clean session 2): `basalt-bench` conv **+3.09%**, struct **+2.57%**, prose **+2.63%** (ms/window −3.00 / −2.51 / −2.56%), prefill flat; prose/code prompt ABBA **+2.44% / +2.62%**; power limit 180 W on both GPUs; raw JSON and logs in `bench/rebase_abba/` (report §4.8).
+- **PR1 split vs tensor ABBA (2026-12-28):** same exe `8b7222076` (`1d5ec0265` + P1), A = `--gpu-mode split`, B = `--gpu-mode tensor`: conv **+27.53%**, struct **+30.45%**, prose **+29.20%** (ms/window −22.1 / −22.5 / −22.2%), pp16384 **+13.92%**, pp65536 **+20.73%**; prose/code prompt ABBA **+44.98% / +27.48%**; power limit 180 W; raw JSON, logs and scripts in `bench/pr1_split_tensor_abba/` (report §4.9). First-PR text also names the three CUDA 12.8 local build hacks.
 
 
 ## 1. What we ship
@@ -202,6 +203,23 @@ Per the PR #4358 review, the three commits were rebased from `b9128949` onto aut
 
 Branch commits after rebase: `1d5ec0265` (STQ tensor), `8b7222076` (P1), `63e6b93ef` (candidate-word head split + `tree_window` fix). The ABBA throughput tables in 3.6–3.7 were measured on the pre-rebase `b9128949` build (`ac0dfbb0`); the code is the same modulo the upstream prompt changes verified above.
 
+### 3.9 PR1 claim: STQ tensor vs STQ split on `8b7222076` (2026-12-28)
+
+The first PR (`1d5ec0265` + `8b7222076`) claims STQ tensor mode over STQ split mode. Same binary `basalt-p1-8b7222076.exe` for both arms, only `--gpu-mode` differs (A = `split`, B = `tensor`); `basalt-bench` command as in §3.8, 180 W, A1 → B1 → B2 → A2:
+
+| Metric | A1 split | B1 tensor | B2 tensor | A2 split | split mean | tensor mean | Change |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| conv tok/s | 91.55 | 115.97 | 116.82 | 90.98 | 91.27 | 116.39 | **+27.53%** |
+| struct tok/s | 340.04 | 440.69 | 444.11 | 338.22 | 339.13 | 442.40 | **+30.45%** |
+| prose tok/s | 64.58 | 82.72 | 83.17 | 63.82 | 64.20 | 82.95 | **+29.20%** |
+| pp16384 tok/s | 1800.44 | 2024.97 | 2067.99 | 1792.44 | 1796.44 | 2046.48 | **+13.92%** |
+| pp65536 tok/s | 1490.76 | 1777.01 | 1816.82 | 1486.04 | 1488.40 | 1796.91 | **+20.73%** |
+| conv ms/window | 43.401 | 34.039 | 33.791 | 43.675 | 43.538 | 33.915 | −22.10% |
+| struct ms/window | 45.035 | 35.135 | 34.865 | 45.276 | 45.156 | 35.000 | −22.49% |
+| prose ms/window | 43.260 | 33.967 | 33.783 | 43.777 | 43.519 | 33.875 | −22.16% |
+
+Prompt ABBA (temperature 0, 1024 tokens, 1 warmup + 6 rounds, `--max-running 2`, per-pass median): prose 98.32/98.34 → 142.51/142.61 (**+44.98%**); code 100.34/100.37 → 127.88/127.99 (**+27.48%**). Raw data and scripts: `bench/pr1_split_tensor_abba/`; report §4.9.
+
 ## 4. How to apply the patches
 
 ```bash
@@ -225,7 +243,7 @@ git checkout FETCH_HEAD
 
 - Upstream `CONTRIBUTING.md` requires a single fast path and **forbids environment-variable switches**, so the patches here contain **no** `BASALT_NO_HEAD_SPLIT` / `BASALT_NO_FUSED_*` / `BASALT_NO_BESIDE` env switches; those are bisect-debug switches in local Windows A/B test builds, not part of the submitted code.
 - Local Windows builds use **CUDA 12.8** (upstream defaults to CUDA 13.0.2); to compile under CUDA 12.8 our local source tree carries 3 unrelated compatibility hacks (`vmm.cpp` CUDA 13 attribute constant, `window_gemm.cuh` 256-bit load downgraded to two 16B loads, `release.yml` CUDA version). These are **not in the patches/branch**; on upstream, use its official CUDA 13 toolchain. On Windows, after changing public headers (`model.hpp`/`kernels.hpp`) you must rebuild with `--clean-first`, otherwise ninja's incomplete header deps produce a stale ABI (startup hangs in planning).
-- The patches are rebased onto PR #4358 head `b9128949` (2026-12-27, with `ec81fa82` as the earlier base); if #4358 moves again, a small context rebase in `prompt.hpp` / `tensor.cpp` / `tensor_forward.cpp` may be needed.
+- The patches are rebased onto PR #4358 head `47926217c` (2026-12-28, with `b9128949` / `ec81fa82` as earlier bases); if #4358 moves again, a small context rebase in `prompt.hpp` / `tensor.cpp` / `tensor_forward.cpp` may be needed.
 
 ## 5. Files
 
@@ -282,6 +300,10 @@ bench/port_ab/                           # P1 vs port (author's candidate-word h
 与作者 PR #4358 的 NVFP4 包 + `--kv nvfp4` tensor（137.85 / 513.75 / 102.55 tok/s，pp16k 4815 / pp65k 3812）并排：我们的 STQ + `--kv int8` 达到 decode 的 85.7% / 87.4% / 82.4%（每窗口 33.41 / 34.49 / 33.25 ms vs 29.21 / 30.12 / 29.02 ms，稳定慢 14.4–14.6%），prefill 为 41.8% / 47.6%。我方链路更强（双 Gen5 x8、AR 41 µs），差距来自 STQ 包内核而非双卡并行。
 
 上游测试：`ctest -L cpu` **169/169 全通过**；`museglimmer_tensor_parity`（38 checks，含 `--bench`）、`attn_parity`、`glue_parity`、`stq_dense_parity`、`stq_prompt_parity`、`draft`、`batch_draft_tensor`、`kv_state` 在 STQ 包下全部通过。`--kv int8` 在质量、速度、显存（27.6 vs 42.7 KiB/token）上均优于 `--kv nvfp4`，生产保持 int8。详见 `bench/STANDARD_MATRIX_REPORT.md` §1–§4。
+- **评审后修复（2026-12-28）**：第三个提交按作者意见删除 `tree_window` 中卡 1 行复制，现为 `63e6b93ef`（含 `tree_window` 修复）；详见报告 §4.6。
+- **Rebase（2026-12-28）**：按作者意见重基到 `47926217c`，提交为 `1d5ec0265` / `8b7222076` / `63e6b93ef`；3 项贪心 hash、seeded top-k（20/100）、logprobs、GBNF 均与 P1 一致；详见报告 §4.7。
+- **Rebase 后 ABBA（2026-12-28）**：基线 `8b7222076` vs 候选 `63e6b93ef`（第 2 轮稳定会话）conv **+3.09%**、struct **+2.57%**、prose **+2.63%**，prefill 持平；prompt ABBA **+2.44% / +2.62%**；原始数据在 `bench/rebase_abba/`（报告 §4.8）。
+- **PR1 split vs tensor ABBA（2026-12-28）**：同一 exe `8b7222076`，A = `--gpu-mode split`，B = `--gpu-mode tensor`：conv **+27.53%**、struct **+30.45%**、prose **+29.20%**（ms/window −22.1 / −22.5 / −22.2%），pp16384 **+13.92%**、pp65536 **+20.73%**；prose/code prompt ABBA **+44.98% / +27.48%**；双卡 180 W；原始数据与脚本在 `bench/pr1_split_tensor_abba/`（报告 §4.9）。第一个 PR 说明同时点名三处 CUDA 12.8 本地构建改动。
 
 ## 1. 我们提交了什么
 
@@ -435,6 +457,23 @@ prompt 与流程同 3.1–3.2（`temperature=0`、`max_tokens=1024`、每轮 1 w
 
 重基后分支提交：`1d5ec0265`（STQ tensor）、`8b7222076`（P1）、`63e6b93ef`（候选词 head split + `tree_window` 修复）。3.6–3.7 的 ABBA 吞吐表是在重基前的 `b9128949` 构建（`ac0dfbb0`）上测的，代码除上述上游 prompt 改动外相同。
 
+### 3.9 PR1 的主张：`8b7222076` 上 STQ tensor vs STQ split（2026-12-28）
+
+第一个 PR（`1d5ec0265` + `8b7222076`）的主张是 STQ tensor 模式相对 STQ split 模式。两臂同一二进制 `basalt-p1-8b7222076.exe`，只改 `--gpu-mode`（A = `split`，B = `tensor`）；`basalt-bench` 命令同 §3.8，双卡 180 W，A1 → B1 → B2 → A2：
+
+| 指标 | A1 split | B1 tensor | B2 tensor | A2 split | split 均值 | tensor 均值 | 变化 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| conv tok/s | 91.55 | 115.97 | 116.82 | 90.98 | 91.27 | 116.39 | **+27.53%** |
+| struct tok/s | 340.04 | 440.69 | 444.11 | 338.22 | 339.13 | 442.40 | **+30.45%** |
+| prose tok/s | 64.58 | 82.72 | 83.17 | 63.82 | 64.20 | 82.95 | **+29.20%** |
+| pp16384 tok/s | 1800.44 | 2024.97 | 2067.99 | 1792.44 | 1796.44 | 2046.48 | **+13.92%** |
+| pp65536 tok/s | 1490.76 | 1777.01 | 1816.82 | 1486.04 | 1488.40 | 1796.91 | **+20.73%** |
+| conv ms/window | 43.401 | 34.039 | 33.791 | 43.675 | 43.538 | 33.915 | −22.10% |
+| struct ms/window | 45.035 | 35.135 | 34.865 | 45.276 | 45.156 | 35.000 | −22.49% |
+| prose ms/window | 43.260 | 33.967 | 33.783 | 43.777 | 43.519 | 33.875 | −22.16% |
+
+Prompt ABBA（temperature 0、1024 tokens、1 warmup + 6 rounds、`--max-running 2`，按 pass 中位）：prose 98.32/98.34 → 142.51/142.61（**+44.98%**）；code 100.34/100.37 → 127.88/127.99（**+27.48%**）。原始数据与脚本：`bench/pr1_split_tensor_abba/`；报告 §4.9。
+
 ## 4. 如何应用补丁
 
 ```bash
@@ -458,7 +497,7 @@ git checkout FETCH_HEAD
 
 - 上游 `CONTRIBUTING.md` 要求单一 fast path、**不允许环境变量开关**，因此本仓库的补丁里 **没有** `BASALT_NO_HEAD_SPLIT` / `BASALT_NO_FUSED_*` / `BASALT_NO_BESIDE` 等环境开关；它们是本地 Windows A/B 测试构建里的二分调试开关，不属于提交代码。
 - 本地 Windows 构建使用 **CUDA 12.8**（上游默认 CUDA 13.0.2）；为在 CUDA 12.8 下编译，本地源码树另外打了 3 处与优化无关的兼容 hack（`vmm.cpp` 的 CUDA 13 属性常量、`window_gemm.cuh` 的 256-bit load 降级为两次 16B load、`release.yml` 的 CUDA 版本），这些 **不在补丁/分支里**，上游构建请按其官方 CUDA 13 工具链。Windows 本地 `build-4358n` 在修改公共头（`model.hpp`/`kernels.hpp`）后必须 `--clean-first` 重建，否则 ninja 头依赖不全导致 stale ABI（启动卡在 planning）。
-- 补丁已重基到 PR #4358 head `b9128949`（2026-12-27，更早的快照为 `ec81fa82`）；若 #4358 再更新，可能需要在 `prompt.hpp` / `tensor.cpp` / `tensor_forward.cpp` 做少量上下文 rebase。
+- 补丁已重基到 PR #4358 head `47926217c`（2026-12-28，更早的快照为 `b9128949` / `ec81fa82`）；若 #4358 再更新，可能需要在 `prompt.hpp` / `tensor.cpp` / `tensor_forward.cpp` 做少量上下文 rebase。
 
 ## 5. 文件说明
 

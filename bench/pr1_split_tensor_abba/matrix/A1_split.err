@@ -1,0 +1,9 @@
+basalt-bench: starting E:/AI/basalt/work/rebased/port/bin/basalt-p1-8b7222076.exe (log: E:/AI/basalt/work/rebased/pr1_split_abba/matrix/logs_A1_split\engine.log)
+basalt-bench: loading 12.2 GiB
+basalt-bench: loading weights 12.2 / 12.2 GiB done (7 s)
+basalt-bench: engine ready in 11 s
+  run 1 conv    91.6 tok/s, 1049 tokens
+  run 1 struct  340.0 tok/s, 6202 tokens
+  run 1 prose   64.6 tok/s, 1084 tokens
+  run 1 pp16384 16546 tokens, 1800 t/s engine, 1792 t/s wall
+  run 1 pp65536 65698 tokens, 1491 t/s engine, 1489 t/s wall

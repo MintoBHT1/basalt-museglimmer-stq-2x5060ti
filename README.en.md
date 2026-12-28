@@ -36,6 +36,7 @@ Author-matched `basalt-bench` matrix, upstream parity/CPU tests, `--kv int8` vs 
 - **Post-review fix (2026-12-28):** commit 3 is `ac0dfbb0`, with the `tree_window` card-1 row copy removed (`row1_` only); see `bench/STANDARD_MATRIX_REPORT.md` §4.6.
 - **Rebased (2026-12-28):** branch rebased onto author head `47926217c` per PR #4358 review — commits are now `1d5ec0265` / `8b7222076` / `63e6b93ef`; the `tree_window` fix is kept; STQ prompt path routes token/position staging through `PromptPath::stage` and prompt errors through `Session::drain_split_prompt_error`. Rebuilt; 3 greedy hashes, seeded top-k (20/100), logprobs and GBNF outputs equal P1. Details: `bench/STANDARD_MATRIX_REPORT.md` §4.7.
 - **Rebased ABBA (2026-12-28):** on author head `47926217c`, baseline `8b7222076` vs candidate `63e6b93ef` (clean session 2): `basalt-bench` conv **+3.09%**, struct **+2.57%**, prose **+2.63%** (ms/window −3.00 / −2.51 / −2.56%), prefill flat; prose/code prompt ABBA **+2.44% / +2.62%**; power limit 180 W on both GPUs; raw JSON and logs in `bench/rebase_abba/` (report §4.8).
+- **PR1 split vs tensor ABBA (2026-12-28):** same exe `8b7222076` (`1d5ec0265` + P1), A = `--gpu-mode split`, B = `--gpu-mode tensor`: conv **+27.53%**, struct **+30.45%**, prose **+29.20%** (ms/window −22.1 / −22.5 / −22.2%), pp16384 **+13.92%**, pp65536 **+20.73%**; prose/code prompt ABBA **+44.98% / +27.48%**; power limit 180 W; raw JSON, logs and scripts in `bench/pr1_split_tensor_abba/` (report §4.9). First-PR text also names the three CUDA 12.8 local build hacks.
 
 
 ## 1. What we ship
@@ -190,6 +191,23 @@ Per the PR #4358 review, the three commits were rebased from `b9128949` onto aut
 
 Branch commits after rebase: `1d5ec0265` (STQ tensor), `8b7222076` (P1), `63e6b93ef` (candidate-word head split + `tree_window` fix). The ABBA throughput tables in 3.6–3.7 were measured on the pre-rebase `b9128949` build (`ac0dfbb0`); the code is the same modulo the upstream prompt changes verified above.
 
+### 3.9 PR1 claim: STQ tensor vs STQ split on `8b7222076` (2026-12-28)
+
+The first PR (`1d5ec0265` + `8b7222076`) claims STQ tensor mode over STQ split mode. Same binary `basalt-p1-8b7222076.exe` for both arms, only `--gpu-mode` differs (A = `split`, B = `tensor`); `basalt-bench` command as in §3.8, 180 W, A1 → B1 → B2 → A2:
+
+| Metric | A1 split | B1 tensor | B2 tensor | A2 split | split mean | tensor mean | Change |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| conv tok/s | 91.55 | 115.97 | 116.82 | 90.98 | 91.27 | 116.39 | **+27.53%** |
+| struct tok/s | 340.04 | 440.69 | 444.11 | 338.22 | 339.13 | 442.40 | **+30.45%** |
+| prose tok/s | 64.58 | 82.72 | 83.17 | 63.82 | 64.20 | 82.95 | **+29.20%** |
+| pp16384 tok/s | 1800.44 | 2024.97 | 2067.99 | 1792.44 | 1796.44 | 2046.48 | **+13.92%** |
+| pp65536 tok/s | 1490.76 | 1777.01 | 1816.82 | 1486.04 | 1488.40 | 1796.91 | **+20.73%** |
+| conv ms/window | 43.401 | 34.039 | 33.791 | 43.675 | 43.538 | 33.915 | −22.10% |
+| struct ms/window | 45.035 | 35.135 | 34.865 | 45.276 | 45.156 | 35.000 | −22.49% |
+| prose ms/window | 43.260 | 33.967 | 33.783 | 43.777 | 43.519 | 33.875 | −22.16% |
+
+Prompt ABBA (temperature 0, 1024 tokens, 1 warmup + 6 rounds, `--max-running 2`, per-pass median): prose 98.32/98.34 → 142.51/142.61 (**+44.98%**); code 100.34/100.37 → 127.88/127.99 (**+27.48%**). Raw data and scripts: `bench/pr1_split_tensor_abba/`; report §4.9.
+
 ## 4. How to apply the patches
 
 ```bash
@@ -213,7 +231,7 @@ git checkout FETCH_HEAD
 
 - Upstream `CONTRIBUTING.md` requires a single fast path and **forbids environment-variable switches**, so the patches here contain **no** `BASALT_NO_HEAD_SPLIT` / `BASALT_NO_FUSED_*` / `BASALT_NO_BESIDE` env switches; those are bisect-debug switches in local Windows A/B test builds, not part of the submitted code.
 - Local Windows builds use **CUDA 12.8** (upstream defaults to CUDA 13.0.2); to compile under CUDA 12.8 our local source tree carries 3 unrelated compatibility hacks (`vmm.cpp` CUDA 13 attribute constant, `window_gemm.cuh` 256-bit load downgraded to two 16B loads, `release.yml` CUDA version). These are **not in the patches/branch**; on upstream, use its official CUDA 13 toolchain. On Windows, after changing public headers (`model.hpp`/`kernels.hpp`) you must rebuild with `--clean-first`, otherwise ninja's incomplete header deps produce a stale ABI (startup hangs in planning).
-- The patches are rebased onto PR #4358 head `b9128949` (2026-12-27, with `ec81fa82` as the earlier base); if #4358 moves again, a small context rebase in `prompt.hpp` / `tensor.cpp` / `tensor_forward.cpp` may be needed.
+- The patches are rebased onto PR #4358 head `47926217c` (2026-12-28, with `b9128949` / `ec81fa82` as earlier bases); if #4358 moves again, a small context rebase in `prompt.hpp` / `tensor.cpp` / `tensor_forward.cpp` may be needed.
 
 ## 5. Files
 

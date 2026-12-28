@@ -1,0 +1,26 @@
+[
+ {
+  "label": "split_a1",
+  "mode": "split",
+  "rc": 0,
+  "out": "E:\\AI\\basalt\\work\\rebased\\pr1_split_abba\\prompt\\split_a1.json"
+ },
+ {
+  "label": "tensor_b1",
+  "mode": "tensor",
+  "rc": 0,
+  "out": "E:\\AI\\basalt\\work\\rebased\\pr1_split_abba\\prompt\\tensor_b1.json"
+ },
+ {
+  "label": "tensor_b2",
+  "mode": "tensor",
+  "rc": 0,
+  "out": "E:\\AI\\basalt\\work\\rebased\\pr1_split_abba\\prompt\\tensor_b2.json"
+ },
+ {
+  "label": "split_a2",
+  "mode": "split",
+  "rc": 0,
+  "out": "E:\\AI\\basalt\\work\\rebased\\pr1_split_abba\\prompt\\split_a2.json"
+ }
+]

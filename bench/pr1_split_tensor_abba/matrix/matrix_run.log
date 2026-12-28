@@ -1,0 +1,25 @@
+=== START A1_split (gpu-mode split) 23:20:10 ===
+=== DONE A1_split exit=0 23:22:05 ===
+  run 1 struct  340.0 tok/s, 6202 tokens
+  run 1 prose   64.6 tok/s, 1084 tokens
+  run 1 pp16384 16546 tokens, 1800 t/s engine, 1792 t/s wall
+  run 1 pp65536 65698 tokens, 1491 t/s engine, 1489 t/s wall
+=== START B1_tensor (gpu-mode tensor) 23:22:05 ===
+=== DONE B1_tensor exit=0 23:23:45 ===
+  run 1 struct  440.7 tok/s, 6178 tokens
+  run 1 prose   82.7 tok/s, 1093 tokens
+  run 1 pp16384 16546 tokens, 2025 t/s engine, 2017 t/s wall
+  run 1 pp65536 65698 tokens, 1777 t/s engine, 1774 t/s wall
+=== START B2_tensor (gpu-mode tensor) 23:23:45 ===
+=== DONE B2_tensor exit=0 23:25:24 ===
+  run 1 struct  444.1 tok/s, 6178 tokens
+  run 1 prose   83.2 tok/s, 1093 tokens
+  run 1 pp16384 16546 tokens, 2068 t/s engine, 2058 t/s wall
+  run 1 pp65536 65698 tokens, 1817 t/s engine, 1815 t/s wall
+=== START A2_split (gpu-mode split) 23:25:24 ===
+=== DONE A2_split exit=0 23:27:18 ===
+  run 1 struct  338.2 tok/s, 6202 tokens
+  run 1 prose   63.8 tok/s, 1084 tokens
+  run 1 pp16384 16546 tokens, 1792 t/s engine, 1784 t/s wall
+  run 1 pp65536 65698 tokens, 1486 t/s engine, 1484 t/s wall
+MATRIX_SPLIT_TENSOR_DONE
