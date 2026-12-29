@@ -1,0 +1,22 @@
+[
+ {
+  "label": "base_a1",
+  "rc": 0,
+  "out": "E:\\AI\\basalt\\work\\rebased\\stq_lanes\\abba_base_a1.json"
+ },
+ {
+  "label": "cand_b1",
+  "rc": 0,
+  "out": "E:\\AI\\basalt\\work\\rebased\\stq_lanes\\abba_cand_b1.json"
+ },
+ {
+  "label": "cand_b2",
+  "rc": 0,
+  "out": "E:\\AI\\basalt\\work\\rebased\\stq_lanes\\abba_cand_b2.json"
+ },
+ {
+  "label": "base_a2",
+  "rc": 0,
+  "out": "E:\\AI\\basalt\\work\\rebased\\stq_lanes\\abba_base_a2.json"
+ }
+]

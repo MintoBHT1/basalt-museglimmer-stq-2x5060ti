@@ -26,9 +26,9 @@ on two 16 GB GPUs.
 - **Engine**: Basalt v0.11.0 (source based on `jesdga95/basalt` PR #4358's `glimmer-tensor-exchange`, rebased onto author head `47926217ce227e336016a66546c712e989493561` on 2026-12-28; the A/B tables in section 3 were measured on earlier snapshots `ec81fa8223917b2872ca833ee140957e45f5faee` / `b9128949`)
 - **Hardware**: 2 × NVIDIA GeForce RTX 5060 Ti 16 GB, **both slots running PCIe 5.0 x8**; Ryzen 7 9700X; MAXSUN MS-iCraft B850 AIGA (BIOS E2.4D); Windows 11 Pro; driver 610.88
 - **Model**: `Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt` (STQ_PAIR1, h128 / 32Q / 2KV → GQA 16 / SWA 2048)
-- **GitHub branch (code)**: <https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor> (3 commits on top of author head `47926217c`, see below)
+- **GitHub branch (code)**: <https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor> (4 commits on top of author head `47926217c`, see below)
 - **GitHub share repo (config / patches / data)**: <https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti>
-- **Verification status**: the branch was rebased onto author head `47926217c` (main `8d5b9b61a` merged) and rebuilt clean on this machine (Windows / CUDA 12.8). It passes the three greedy bit-exact checks, `--max-running 2` concurrent requests, and on the rebased build seeded top-k (20/100), logprobs and GBNF outputs match our P1 build field for field (details in 3.8). The production bat still points at the earlier clean build based on `ec81fa82`.
+- **Verification status**: the branch was rebased onto author head `47926217c` (main `8d5b9b61a` merged) and rebuilt clean on this machine (Windows / CUDA 12.8). It passes the three greedy bit-exact checks, `--max-running 2` concurrent requests, seeded top-k (20/100), logprobs and GBNF; the fourth commit `7b4b17ad8` additionally passes 8/8 field-for-field checks including a 2232-token multi-chunk prompt (details in 3.8 and 3.10). The production bat still points at the earlier clean build based on `ec81fa82`.
 
 ## 0. Latest results (2026-12-28)
 
@@ -37,17 +37,19 @@ Author-matched `basalt-bench` matrix, upstream parity/CPU tests, `--kv int8` vs 
 - **Rebased (2026-12-28):** branch rebased onto author head `47926217c` per PR #4358 review — commits are now `1d5ec0265` / `8b7222076` / `63e6b93ef`; the `tree_window` fix is kept; STQ prompt path routes token/position staging through `PromptPath::stage` and prompt errors through `Session::drain_split_prompt_error`. Rebuilt; 3 greedy hashes, seeded top-k (20/100), logprobs and GBNF outputs equal P1. Details: `bench/STANDARD_MATRIX_REPORT.md` §4.7.
 - **Rebased ABBA (2026-12-28):** on author head `47926217c`, baseline `8b7222076` vs candidate `63e6b93ef` (clean session 2): `basalt-bench` conv **+3.09%**, struct **+2.57%**, prose **+2.63%** (ms/window −3.00 / −2.51 / −2.56%), prefill flat; prose/code prompt ABBA **+2.44% / +2.62%**; power limit 180 W on both GPUs; raw JSON and logs in `bench/rebase_abba/` (report §4.8).
 - **PR1 split vs tensor ABBA (2026-12-28):** same exe `8b7222076` (`1d5ec0265` + P1), A = `--gpu-mode split`, B = `--gpu-mode tensor`: conv **+27.53%**, struct **+30.45%**, prose **+29.20%** (ms/window −22.1 / −22.5 / −22.2%), pp16384 **+13.92%**, pp65536 **+20.73%**; prose/code prompt ABBA **+44.98% / +27.48%**; power limit 180 W; raw JSON, logs and scripts in `bench/pr1_split_tensor_abba/` (report §4.9). First-PR text also names the three CUDA 12.8 local build hacks.
+- **STQ prompt lanes + #3687 (2026-12-29):** `7b4b17ad8` on top of `63e6b93ef` — two prompt chunks in flight, sliced O/down partial produce overlapping PCIe, and #3687's `draft_reaches` / `kv_only` skips. 8/8 outputs bit-exact vs `63e6b93ef`; long-prompt ABBA **+7.89% (~8.7k tok) / +8.80% (~17.2k tok)**; short cached prompt decode unchanged. Basalt v0.12.0 was evaluated and **not** adopted wholesale (no Muse tensor support on main); only #3687's idea was absorbed. Raw data in `bench/stq_lanes/` (report §4.10).
 
 
 ## 1. What we ship
 
-Upstream PR #4358 implements two-card tensor mode for regular NVFP4, but **STQ_PAIR1 packs are explicitly rejected** (`gpu-mode tensor: STQ-Trellis packs run on one card or split mode`). The three commits below make STQ packs actually work across both cards and add two decode optimizations:
+Upstream PR #4358 implements two-card tensor mode for regular NVFP4, but **STQ_PAIR1 packs are explicitly rejected** (`gpu-mode tensor: STQ-Trellis packs run on one card or split mode`). The four commits below make STQ packs actually work across both cards and add decode and prompt optimizations:
 
 | Commit | What it does | Correctness | Measured gain |
 |---|---|---|---|
 | `1d5ec0265` `museglimmer: STQ_PAIR1 packs in two-card tensor mode` | Shards STQ_PAIR1 dense layers across both cards (qgkv bands, gate/up row halves, K halves of attn_output/ffn_down); prompt chunks run on both cards in parallel (O/down partial sums go through the engine's existing packed prompt collective + `tp_allreduce`); decode windows exchange FP32 partial sums via `tp_allreduce_f32` | greedy output matches the old tensor path | makes STQ packs runnable under `--gpu-mode tensor` (previously single-card / split only) |
 | `8b7222076` `museglimmer: fuse the decode all-reduce with add_norm_pack and ffn_end` (P1) | Fuses each layer's two "all-reduce → tiny epilogue kernel" pairs into one fixed small-grid kernel: protocol unchanged, epilogue replicates `glue.cu` per-row thread layout / sum tree / rounding, partial sums stay in registers instead of being written back to an FP32 buffer | **bit-exact** (greedy sha256 identical) | +0.3%–0.7% depending on link/load; at Gen5 **+0.36% prose / +0.32% code** |
 | `63e6b93ef` `museglimmer: score the main head on both cards (candidate words, STQ port)` (Head Split) | Port of the author's candidate-word design (`841d19ab75`, co-authored) onto STQ at `b9128949`: card 0 scores words `[0, 110592)` and card 1 `[110592, 202048)`; card 1 sends only each row's first k words (greedy 1, top-k ≤ 64), the main card draws from both lists; whole rows still cross on logprobs, bias, penalties, grammar masks or wide top-k; `cut_rows` adapted to `b9128949`'s non-rounds plans | **bit-exact** (3 greedy prompts + 5-path field comparison identical to P1) | **+1.81–3.31% prose / +1.72–2.61% code** (ABBA per pass, `b9128949`, vs P1; see 3.7) |
+| `7b4b17ad8` `museglimmer: run two STQ prompt lanes and produce sliced partial sums in flight` | Two `PromptLane` chunk pipelines with per-lane `TpSync`/scratch/staging, `PromptLane::read` per-layer KV ordering, #3687 `draft_reaches` / `note_skip` / last-layer `kv_only`, and `tp_packed_begin(..., produce)` so O/down GEMMs are produced slice by slice while the partials cross | **bit-exact** (8/8 field comparison incl. 2232-token multi-chunk, seeded top-k, logprobs, GBNF, JSON schema) | **+7.89% (~8.7k tok) / +8.80% (~17.2k tok)** long-prompt ABBA; short cached prompts unchanged (see 3.10 / report §4.10) |
 
 > A fourth experiment S3 ("two-stage beside overlap of MLP down-proj") was functional and bit-exact but regressed: −0.7% on Gen4, −0.2~−0.3% on Gen5, so it is **not included in the patches/branch** (`out_kernel` is only ~8–12 µs vs ~20 µs of transfer, so there is no gain and it is net negative). It only exists in local switch-gated test builds and was dropped from the upstream patches.
 
@@ -208,6 +210,17 @@ The first PR (`1d5ec0265` + `8b7222076`) claims STQ tensor mode over STQ split m
 
 Prompt ABBA (temperature 0, 1024 tokens, 1 warmup + 6 rounds, `--max-running 2`, per-pass median): prose 98.32/98.34 → 142.51/142.61 (**+44.98%**); code 100.34/100.37 → 127.88/127.99 (**+27.48%**). Raw data and scripts: `bench/pr1_split_tensor_abba/`; report §4.9.
 
+### 3.10 STQ prompt two-lane + sliced produce ABBA (`63e6b93ef` → `7b4b17ad8`, 2026-12-29)
+
+Uncached long prompts, 3 rounds per length, A1 → B1 → B2 → A2, `max_tokens=1` (wall time ≈ prompt time), `--max-running 2`, `--max-context 1048576`:
+
+| Prompt tokens | A1 base | B1 cand | B2 cand | A2 base | base median | cand median | Change |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ~8715 | 4.270 s | 3.987 s | 3.938 s | 4.280 s | 4.275 s | 3.963 s | **+7.89%** |
+| ~17158 | 8.472 s | 7.807 s | 7.718 s | 8.532 s | 8.489 s | 7.802 s | **+8.80%** |
+
+8/8 bit-exact field comparison vs `63e6b93ef` (short/mid/long greedy, 2232-token multi-chunk, seeded top-k, logprobs, GBNF, JSON schema). Short cached prompts show no decode change. Raw JSON, serve logs and scripts: `bench/stq_lanes/`; report §4.10.
+
 ## 4. How to apply the patches
 
 ```bash
@@ -219,6 +232,7 @@ git checkout 47926217ce227e336016a66546c712e989493561
 git apply /path/to/patches/01-stq-pair1-tensor-mode.patch
 git apply /path/to/patches/02-fused-decode-allreduce.patch
 git apply /path/to/patches/03-headsplit-main-head.patch
+git apply /path/to/patches/04-stq-prompt-lanes.patch
 ```
 
 Or use the GitHub branch directly:
@@ -243,6 +257,8 @@ config/start-stq-3.00bpw-tensor.bat      # full launch flag template (replace pl
 patches/01-stq-pair1-tensor-mode.patch   # STQ tensor two-card support (+0.4k lines)
 patches/02-fused-decode-allreduce.patch  # P1 fused decode all-reduce (bit-exact)
 patches/03-headsplit-main-head.patch     # main LM head split across both cards (bit-exact)
+patches/04-stq-prompt-lanes.patch        # two STQ prompt lanes + sliced produce + #3687 skips (bit-exact)
+bench/stq_lanes/                         # 8-path bit-exact verification + long-prompt ABBA (report §4.10)
 bench/                                   # raw A/B JSON and probe logs (tables above reproducible)
 bench/newhead/                           # b9128949 rebase: greedy JSON, quality-suite smoke JSON and engine logs
 bench/newhead/full/                      # full 417-conversation quality-suite JSON + engine logs (split & tensor)

@@ -199,3 +199,28 @@ Prompt ABBA（temperature 0、max_tokens 1024、1 warmup + 6 rounds、`--max-run
 原始 JSON、`.err`、引擎/draft 日志、功耗采样与脚本在 `bench/pr1_split_tensor_abba/`。
 
 第一个 PR 说明需点名的三处 CUDA 12.8 本地改动（不在提交内）：`src/core/vmm.cpp`（CUDA 13 属性常量）、`src/kernels/cuda/window_gemm.cuh`（256-bit load 降级为两次 16B load）、`.github/workflows/release.yml`（CUDA 版本）；上游官方构建用 CUDA 13 工具链，不需要这三处。
+
+### 4.10 STQ prompt 双 lane 在飞 + 分片「边算边传」与 #3687 对齐（2026-12-29）
+
+作者最新评论中的「别人发现 bug」是 NVFP4 tensor prompt 的性能回归（#3687 未应用到 tensor 路径，作者已合入 `15044f509`），**不是数值错误**。它对我们 STQ prompt 的同类影响是：同步单 chunk、每层两次全屏障、无 `draft_reaches` 跳过、最后一层非 `kv_only` 截断，因此按作者思路把 STQ prompt 改成两条 `PromptLane` 并行。
+
+基线 `63e6b93ef` vs 候选 `7b4b17ad8`（`museglimmer: run two STQ prompt lanes and produce sliced partial sums in flight`，补丁 `patches/04-stq-prompt-lanes.patch`），均在 `47926217c` 之上，同机 2×RTX 5060 Ti Gen5 x8：
+
+- 每条 lane 独立 `TpSync stq_prompt_sync[2][2]`、独立 STQ scratch `stq_prompt_pool[2][2]`、独立 page-locked staging `stq_stage[2]` 与事件；decode 的 `stq_sync` 退回纯 FP32 all-reduce。两 chunk 同时在飞，靠 `PromptLane::read[r][l]` 逐层保证后一个 chunk 的 K/V 写入在前一个 chunk 的该层 attention 读取之后。
+- `PromptPath::forward_stq_tp` 接收 `kv_only` / `before_read` / `read`：按 #3687 在最后一个中间 chunk 的最后一层只写 K/V 就返回（跳过 attention 输出、O/down 部分和与 MLP）；`tensor_read` 用 `draft_reaches` / `note_skip` 跳过不会被 drafter 读到的 chunk。NVFP4 路径 `tensor_attn` 同步补上 `kv_only`。
+- O 与 down 的部分和改成 `tp_packed_begin(..., produce)`：`produce(r0, nr)` 在该切片打包/过 PCIe 之前才计算该切片的 `stq_o` / `stq_swiglu + stq_down` GEMM，计算与分片传输重叠，且不引入额外量化或改变任何求和顺序。
+
+**正确性**（`bench/stq_lanes/verify.json`）：8/8 逐字段与基线完全一致——短/中/长贪心、2232-token 多 chunk 贪心（触发双 lane + `kv_only`）、seeded `top_k=20`、`logprobs` + `top_logprobs=3`、GBNF、strict JSON schema/tool。
+
+**长 prompt ABBA**（`bench/stq_lanes/long_abba/abba.json`，每段不重复前缀，3 轮 × 2 长度，A1 → B1 → B2 → A2，`max_tokens=1` 以墙钟近似 TTFT，提示词约 8715 / 17158 tokens）：
+
+| 输入长度 | base A1 中位 | cand B1 中位 | cand B2 中位 | base A2 中位 | base 中位 | cand 中位 | 加速 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ~8715 tok | 4.270 s | 3.987 s | 3.938 s | 4.280 s | 4.275 s | 3.963 s | **+7.89%** |
+| ~17158 tok | 8.472 s | 7.807 s | 7.718 s | 8.532 s | 8.489 s | 7.802 s | **+8.80%** |
+
+短 prompt（373 / 210 tok，单 chunk）的标准矩阵 decode 吞吐持平（prompt 已缓存，无双 lane 可用）：`bench/stq_lanes/abba_*.json`。
+
+**Basalt 0.12.0 评估**：v0.12.0（`09a63c28`，2026-12-28）相对 rebase 基线 `8d5b9b61a` 领先 75 个 main 提交，Qwen4-35B-A3B 单卡 decode ~+7%，Muse Glimmer 单卡 prompt 提升但 decode 约 −2%；主分支没有 Muse tensor 支持，整体升级不会给 STQ 双卡 tensor 带来直接收益，还要把 3 个补丁重新 rebase 并全量重测，故**暂不整体升级**，只选择性吸收 #3687 思路（已在本次提交完成）。
+
+原始 JSON、serve 日志与脚本见 `bench/stq_lanes/`。本次未再向 PR #4358 评论区追加内容。

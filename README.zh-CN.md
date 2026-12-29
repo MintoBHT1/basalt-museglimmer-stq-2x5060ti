@@ -26,9 +26,9 @@ tags:
 - **工作负载**：Basalt v0.11.0（源码基于 `jesdga95/basalt` PR #4358 的 `glimmer-tensor-exchange`，已重基到作者 head `47926217ce227e336016a66546c712e989493561`（2026-12-28）；第 3 节 A/B 表是在更早的快照 `ec81fa8223917b2872ca833ee140957e45f5faee` / `b9128949` 上测的）
 - **硬件**：2 × NVIDIA GeForce RTX 5060 Ti 16 GB，**两条槽都跑 PCIe 5.0 x8**；Ryzen 7 9700X；铭瑄 MS-iCraft B850 AIGA（BIOS E2.4D）；Windows 11 Pro；驱动 610.88
 - **模型**：`Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt`（STQ_PAIR1，h128 / 32Q / 2KV → GQA 16 / SWA 2048）
-- **GitHub 分支（代码）**：<https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor>（基于作者 head `47926217c`，3 个提交，见下）
+- **GitHub 分支（代码）**：<https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor>（基于作者 head `47926217c`，4 个提交，见下）
 - **GitHub 分享仓库（配置/补丁/数据）**：<https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti>
-- **验证状态**：本分支已重基到作者 head `47926217c`（合并 main `8d5b9b61a`）并在本机（Windows/CUDA 12.8）重新 clean build；通过三项贪心 bit-exact、`--max-running 2` 双并发；rebase 后构建的 seeded top-k（20/100）、logprobs、GBNF 输出与 P1 逐字段一致（详见 3.8）。当前生产 bat 仍指向基于 `ec81fa82` 的旧 clean 构建。
+- **验证状态**：本分支已重基到作者 head `47926217c`（合并 main `8d5b9b61a`）并在本机（Windows/CUDA 12.8）重新 clean build；通过三项贪心 bit-exact、`--max-running 2` 双并发；seeded top-k（20/100）、logprobs、GBNF 输出与 P1 逐字段一致；第四个提交 `7b4b17ad8` 另通过 8/8 路径逐字段验证（含 2232-token 多 chunk prompt，详见 3.8 与 3.10）。当前生产 bat 仍指向基于 `ec81fa82` 的旧 clean 构建。
 
 ## 0. 最新完整测试结果（2026-12-28）
 
@@ -37,17 +37,19 @@ tags:
 - **Rebase（2026-12-28）**：按 PR #4358 评审意见把分支重基到作者 head `47926217c`，提交变为 `1d5ec0265` / `8b7222076` / `63e6b93ef`；保留 `tree_window` 修复；STQ prompt 路径的 token/position 暂存统一走 `PromptPath::stage`，prompt 异常交给 `Session::drain_split_prompt_error`。重新编译后 3 项贪心 hash、seeded top-k（20/100）、logprobs、GBNF 输出均与 P1 一致，详见 `bench/STANDARD_MATRIX_REPORT.md` §4.7。
 - **Rebase 后 ABBA（2026-12-28）**：在作者 head `47926217c` 上，基线 `8b7222076` vs 候选 `63e6b93ef`（第 2 轮稳定会话）：`basalt-bench` conv **+3.09%**、struct **+2.57%**、prose **+2.63%**（ms/window −3.00 / −2.51 / −2.56%），prefill 持平；prose/code prompt ABBA **+2.44% / +2.62%**；双卡功耗墙 180 W；原始 JSON/日志在 `bench/rebase_abba/`（报告 §4.8）。
 - **PR1 split vs tensor ABBA（2026-12-28）**：同一 exe `8b7222076`，A = `--gpu-mode split`，B = `--gpu-mode tensor`：conv **+27.53%**、struct **+30.45%**、prose **+29.20%**（ms/window −22.1 / −22.5 / −22.2%），pp16384 **+13.92%**、pp65536 **+20.73%**；prose/code prompt ABBA **+44.98% / +27.48%**；双卡 180 W；原始数据与脚本在 `bench/pr1_split_tensor_abba/`（报告 §4.9）。第一个 PR 说明同时点名三处 CUDA 12.8 本地构建改动。
+- **STQ prompt 双 lane + #3687（2026-12-29）**：`7b4b17ad8` 叠加在 `63e6b93ef` 上——两条 prompt 分块同时在飞、O/down 部分和逐片「边算边传」、按 #3687 跳过 drafter 读不到的 chunk 与末层输出。8/8 路径与 `63e6b93ef` 逐字段 bit-exact；长 prompt ABBA **+7.89%（~8.7k tok）/ +8.80%（~17.2k tok）**；短 prompt 已缓存时 decode 持平。已评估 Basalt v0.12.0，因 main 无 Muse tensor 支持**暂不整体升级**，只吸收 #3687 思路。原始数据在 `bench/stq_lanes/`（报告 §4.10）。
 
 
 ## 1. 我们提交了什么
 
-上游 PR #4358 为 Muse Glimmer 实现了普通 NVFP4 的双卡 tensor 模式，但 **STQ_PAIR1 pack 会被明确拒绝**（`gpu-mode tensor: STQ-Trellis packs run on one card or split mode`）。本工作的三个提交让它真正在两张卡上干活，并加上两项解码优化：
+上游 PR #4358 为 Muse Glimmer 实现了普通 NVFP4 的双卡 tensor 模式，但 **STQ_PAIR1 pack 会被明确拒绝**（`gpu-mode tensor: STQ-Trellis packs run on one card or split mode`）。本工作的四个提交让它真正在两张卡上干活，并加上解码与 prompt 优化：
 
 | 提交 | 内容 | 正确性 | 实测收益 |
 |---|---|---|---|
 | `1d5ec0265` `museglimmer: STQ_PAIR1 packs in two-card tensor mode` | STQ_PAIR1 dense 层双卡切分：qgkv 行带、gate/up 行半、attn_output/ffn_down 的 K 半；prompt 分块两卡并行（O/down 部分和用引擎已有的 packed prompt collective 过 `tp_allreduce`）；decode 窗口用 `tp_allreduce_f32` 交换 FP32 部分和 | 贪心输出与旧 tensor 路径一致 | 使 STQ pack 能在 `--gpu-mode tensor` 下运行（原来只能单卡 / split） |
 | `8b7222076` `museglimmer: fuse the decode all-reduce with add_norm_pack and ffn_end`（P1） | 把每层两次「all-reduce → 小 epilogue kernel」分别融成 1 个固定小 grid 内核：协议不变、epilogue 逐行复刻 `glue.cu` 的线程布局/求和树/舍入，部分和留在寄存器，不再写回 FP32 缓冲 | **bit-exact**（贪心 sha256 全等） | +0.3%～0.7%（取决于链路/负载；Gen5 下 +0.36% 文字 / +0.32% 代码） |
 | `63e6b93ef` `museglimmer: score the main head on both cards (candidate words, STQ port)`（Head Split） | 把作者的候选词方案（`841d19ab75`，共同作者）移植到 `b9128949` 的 STQ：卡 0 算词表 `[0, 110592)`，卡 1 算 `[110592, 202048)`；卡 1 每行只回传前 k 个候选词（greedy 1、top-k ≤ 64），主卡合并两卡候选再抽；logprobs、bias、penalties、grammar mask、宽 top-k 时整行回退；`cut_rows` 适配 `b9128949` 的 non-rounds 规划 | **bit-exact**（3 项贪心 prompt + 5 路径逐字段与 P1 一致） | **+1.81–3.31% 文字 / +1.72–2.61% 代码**（按 pass 的 ABBA，`b9128949`，对比 P1；见 3.7） |
+| `7b4b17ad8` `museglimmer: run two STQ prompt lanes and produce sliced partial sums in flight` | 两条 `PromptLane` 并行，每条独立 `TpSync`/scratch/staging，按 `PromptLane::read` 逐层保证 KV 写入顺序；加入 #3687 的 `draft_reaches` / `note_skip` / 末层 `kv_only`；O 与 down 部分和用 `tp_packed_begin(..., produce)` 逐片计算、逐片传输 | **bit-exact**（8/8 路径逐字段一致，含 2232-token 多 chunk、seeded top-k、logprobs、GBNF、JSON schema） | 长 prompt ABBA **+7.89%（~8.7k tok）/ +8.80%（~17.2k tok）**；短已缓存 prompt decode 持平（见 3.10 / 报告 §4.10） |
 
 > 还有一个 S3「MLP down-proj 两段式 beside 重叠」实验，功能 bit-exact 但 Gen4 −0.7%、Gen5 −0.2~−0.3%，**未包含在补丁/分支里**（`out_kernel` 仅 ~8–12 µs，传输 ~20 µs，无收益且负）。源码里只作为本地带开关的测试构建保留过，上游补丁已剔除。
 
@@ -208,6 +210,17 @@ prompt 与流程同 3.1–3.2（`temperature=0`、`max_tokens=1024`、每轮 1 w
 
 Prompt ABBA（temperature 0、1024 tokens、1 warmup + 6 rounds、`--max-running 2`，按 pass 中位）：prose 98.32/98.34 → 142.51/142.61（**+44.98%**）；code 100.34/100.37 → 127.88/127.99（**+27.48%**）。原始数据与脚本：`bench/pr1_split_tensor_abba/`；报告 §4.9。
 
+### 3.10 STQ prompt 双 lane + 分片边算边传 ABBA（`63e6b93ef` → `7b4b17ad8`，2026-12-29）
+
+不重复的长 prompt，每种长度 3 轮，A1 → B1 → B2 → A2，`max_tokens=1`（墙钟近似 prompt 时间），`--max-running 2`、`--max-context 1048576`：
+
+| 输入 tokens | A1 基线 | B1 候选 | B2 候选 | A2 基线 | 基线中位 | 候选中位 | 加速 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ~8715 | 4.270 s | 3.987 s | 3.938 s | 4.280 s | 4.275 s | 3.963 s | **+7.89%** |
+| ~17158 | 8.472 s | 7.807 s | 7.718 s | 8.532 s | 8.489 s | 7.802 s | **+8.80%** |
+
+与 `63e6b93ef` 8/8 路径逐字段 bit-exact（短/中/长贪心、2232-token 多 chunk、seeded top-k、logprobs、GBNF、JSON schema）；短已缓存 prompt decode 无变化。原始 JSON、serve 日志与脚本在 `bench/stq_lanes/`；报告 §4.10。
+
 ## 4. 如何应用补丁
 
 ```bash
@@ -219,6 +232,7 @@ git checkout 47926217ce227e336016a66546c712e989493561
 git apply /path/to/patches/01-stq-pair1-tensor-mode.patch
 git apply /path/to/patches/02-fused-decode-allreduce.patch
 git apply /path/to/patches/03-headsplit-main-head.patch
+git apply /path/to/patches/04-stq-prompt-lanes.patch
 ```
 
 或直接使用 GitHub 分支：
@@ -243,6 +257,8 @@ config/start-stq-3.00bpw-tensor.bat      # 完整启动参数模板（占位符�
 patches/01-stq-pair1-tensor-mode.patch   # STQ tensor 双卡支持（+0.4k 行）
 patches/02-fused-decode-allreduce.patch  # P1 融合 decode all-reduce（bit-exact）
 patches/03-headsplit-main-head.patch     # 主 LM Head 双卡切分（bit-exact）
+patches/04-stq-prompt-lanes.patch        # STQ prompt 双 lane + 分片边算边传 + #3687 跳工作（bit-exact）
+bench/stq_lanes/                         # 8 路径 bit-exact 验证 + 长 prompt ABBA（报告 §4.10）
 bench/                                   # 原始 A/B JSON、探针日志（可复算上面的表）
 bench/newhead/                           # b9128949 重基验证：贪心 JSON、quality smoke JSON 与引擎日志
 bench/newhead/full/                      # 完整 417 会话 quality suite JSON + 引擎日志（split / tensor）

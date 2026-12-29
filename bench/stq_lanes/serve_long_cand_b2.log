@@ -1,0 +1,26 @@
+[server] legend   pp=prompt read  tg=generation  c=cached  acc=drafts accepted  dl=tokens per window  hit=expert cache  pcie=routed experts over PCIe
+[server] ready    http://127.0.0.1:8022/v1  openai+anthropic  stats http://127.0.0.1:8022/
+[server] muse393  kv=int8 ctx=1048576 max-running=2 grammar=on verify-window=16 temp=1.0 top_p=0.95 top_k=64 vision=gpu0
+[server] engine log: C:\Users\29727\.cache\basalt\5517e78a420dbdad\engine.log
+[server] planning weight allocation
+[server] placed   cuda0 2.5GiB 1.3s
+[server] placed   cuda1 0.7GiB 1.7s
+[server] loaded   3.1GiB 2.0s  cuda0=2.4GiB cuda1=0.7GiB
+[server] slots    slots 2 × up to 1048576 ctx, others queue
+[server] weights  loaded, ctx=1048576 images=on
+[server] video    off, no FFmpeg libraries found (tried avformat-63.dll, avformat-62.dll, avformat-61.dll, avformat-60.dll)
+[server] live | s1 tg=1/1 | total --
+[server] s1 done  pp=8715/0c 4.0s 2172t/s  tg=1 33.9t/s  ttft=4.1s  end=length
+[server] s2 read  pp=12288/17156 2093t/s 6s
+[server] live | s2 tg=1/1 | total --
+[server] s2 done  pp=17156/0c 7.5s 2287t/s  tg=1 48.3t/s  ttft=7.5s  end=length
+[server] live | s1 tg=1/1 | total --
+[server] s1 done  pp=8714/0c 3.7s 2349t/s  tg=1 51.5t/s  ttft=3.7s  end=length
+[server] s2 read  pp=10240/17158 2025t/s 5s
+[server] live | s2 tg=1/1 | total --
+[server] s2 done  pp=17158/0c 7.7s 2234t/s  tg=1 47.4t/s  ttft=7.7s  end=length
+[server] live | s1 tg=1/1 | total --
+[server] s1 done  pp=8715/0c 3.9s 2231t/s  tg=1 47.8t/s  ttft=3.9s  end=length
+[server] s2 read  pp=10240/17158 1978t/s 5s
+[server] live | s2 tg=1/1 | total --
+[server] s2 done  pp=17158/0c 7.8s 2201t/s  tg=1 45.7t/s  ttft=7.8s  end=length
