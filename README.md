@@ -28,7 +28,7 @@ on two 16 GB GPUs.
 - **Model**: `Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt` (STQ_PAIR1, h128 / 32Q / 2KV → GQA 16 / SWA 2048)
 - **GitHub branch (code)**: <https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor> (4 commits on top of author head `47926217c`, see below)
 - **GitHub share repo (config / patches / data)**: <https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti>
-- **Verification status**: the branch was rebased onto author head `47926217c` (main `8d5b9b61a` merged) and rebuilt clean on this machine (Windows / CUDA 12.8). It passes the three greedy bit-exact checks, `--max-running 2` concurrent requests, seeded top-k (20/100), logprobs and GBNF; the fourth commit `7b4b17ad8` additionally passes 8/8 field-for-field checks including a 2232-token multi-chunk prompt (details in 3.8 and 3.10). The production bat still points at the earlier clean build based on `ec81fa82`.
+- **Verification status**: the branch was rebased onto author head `47926217c` (main `8d5b9b61a` merged) and rebuilt clean on this machine (Windows / CUDA 12.8). It passes the three greedy bit-exact checks, `--max-running 2` concurrent requests, seeded top-k (20/100), logprobs and GBNF; the fourth commit `7b4b17ad8` additionally passes 8/8 field-for-field checks including a 2232-token multi-chunk prompt (details in 3.8 and 3.10). The production bat now points at `basalt-stq-lanes.exe` (`7b4b17ad8`, 4 commits on `47926217c`), verified 7/7 field-for-field against the previous production exe `ec81fa82` before switching (report §4.10).
 
 ## 0. Latest results (2026-12-28): author-matched `basalt-bench` matrix + upstream tests + side-by-side vs PR #4358
 
@@ -299,7 +299,7 @@ bench/port_ab/                           # P1 vs port (author's candidate-word h
 - **模型**：`Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt`（STQ_PAIR1，h128 / 32Q / 2KV → GQA 16 / SWA 2048）
 - **GitHub 分支（代码）**：<https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor>（基于作者 head `47926217c`，3 个提交，见下）
 - **GitHub 分享仓库（配置/补丁/数据）**：<https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti>
-- **验证状态**：本分支已重基到作者 head `47926217c`（合并 main `8d5b9b61a`）并在本机（Windows/CUDA 12.8）重新 clean build；通过三项贪心 bit-exact、`--max-running 2` 双并发；rebase 后构建的 seeded top-k（20/100）、logprobs、GBNF 输出与 P1 逐字段一致（详见 3.8）。当前生产 bat 仍指向基于 `ec81fa82` 的旧 clean 构建。
+- **验证状态**：本分支已重基到作者 head `47926217c`（合并 main `8d5b9b61a`）并在本机（Windows/CUDA 12.8）重新 clean build；通过三项贪心 bit-exact、`--max-running 2` 双并发；rebase 后构建的 seeded top-k（20/100）、logprobs、GBNF 输出与 P1 逐字段一致（详见 3.8）。当前生产 bat 已指向 `basalt-stq-lanes.exe`（`7b4b17ad8`，`47926217c` 之上 4 个提交），切换前与旧生产 exe `ec81fa82` 逐字段 7/7 一致（报告 §4.10）。
 
 ## 0. 最新完整测试结果（2026-12-28）：作者同款矩阵、上游测试、与 PR #4358 逐项对比
 

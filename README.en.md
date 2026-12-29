@@ -28,7 +28,7 @@ on two 16 GB GPUs.
 - **Model**: `Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt` (STQ_PAIR1, h128 / 32Q / 2KV → GQA 16 / SWA 2048)
 - **GitHub branch (code)**: <https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor> (4 commits on top of author head `47926217c`, see below)
 - **GitHub share repo (config / patches / data)**: <https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti>
-- **Verification status**: the branch was rebased onto author head `47926217c` (main `8d5b9b61a` merged) and rebuilt clean on this machine (Windows / CUDA 12.8). It passes the three greedy bit-exact checks, `--max-running 2` concurrent requests, seeded top-k (20/100), logprobs and GBNF; the fourth commit `7b4b17ad8` additionally passes 8/8 field-for-field checks including a 2232-token multi-chunk prompt (details in 3.8 and 3.10). The production bat still points at the earlier clean build based on `ec81fa82`.
+- **Verification status**: the branch was rebased onto author head `47926217c` (main `8d5b9b61a` merged) and rebuilt clean on this machine (Windows / CUDA 12.8). It passes the three greedy bit-exact checks, `--max-running 2` concurrent requests, seeded top-k (20/100), logprobs and GBNF; the fourth commit `7b4b17ad8` additionally passes 8/8 field-for-field checks including a 2232-token multi-chunk prompt (details in 3.8 and 3.10). The production bat now points at `basalt-stq-lanes.exe` (`7b4b17ad8`, 4 commits on `47926217c`), verified 7/7 field-for-field against the previous production exe `ec81fa82` before switching (report §4.10).
 
 ## 0. Latest results (2026-12-28)
 

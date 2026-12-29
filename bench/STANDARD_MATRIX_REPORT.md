@@ -221,6 +221,8 @@ Prompt ABBA（temperature 0、max_tokens 1024、1 warmup + 6 rounds、`--max-run
 
 短 prompt（373 / 210 tok，单 chunk）的标准矩阵 decode 吞吐持平（prompt 已缓存，无双 lane 可用）：`bench/stq_lanes/abba_*.json`。
 
-**Basalt 0.12.0 评估**：v0.12.0（`09a63c28`，2026-12-28）相对 rebase 基线 `8d5b9b61a` 领先 75 个 main 提交，Qwen4-35B-A3B 单卡 decode ~+7%，Muse Glimmer 单卡 prompt 提升但 decode 约 −2%；主分支没有 Muse tensor 支持，整体升级不会给 STQ 双卡 tensor 带来直接收益，还要把 3 个补丁重新 rebase 并全量重测，故**暂不整体升级**，只选择性吸收 #3687 思路（已在本次提交完成）。
+**Basalt 0.12.0 评估**：v0.12.0（`09a63c28`，2026-12-28）相对 rebase 基线 `8d5b9b61a` 领先 75 个 main 提交，Qwen4-35B-A3B 单卡 decode ~+7%，Muse Glimmer 单卡 prompt 提升但 decode 约 −2%；主分支没有 Muse tensor 支持，整体升级不会给 STQ 双卡 tensor 带来直接收益，还要把 4 个补丁重新 rebase 并全量重测，故**暂不整体升级**，只选择性吸收 #3687 思路（已在本次提交完成）。
+
+**生产切换（2026-12-29 18:44）**：桌面 `启动-STQ-3.00bpw（双卡Tensor 1M）.bat` 的 `ENGINE` 已切到 `E:\AI\basalt\work\run-4358\bin\basalt-stq-lanes.exe`（`7b4b17ad8`，旧 `basalt-headsplit.exe` 与 bat 备份 `.bat.bak-20261229` 均保留作回退）。切换前后在同一 8000 端口生产实例上跑 7 项请求（短/中/长贪心、2232-token 多 chunk、seeded `top_k=20`、`logprobs`、strict JSON schema/tool），`finish_reason` / `message` / `logprobs` / 用法逐字段 **7/7 一致**（`bench/stq_lanes/prod_old.json` vs `prod_new.json`）。
 
 原始 JSON、serve 日志与脚本见 `bench/stq_lanes/`。本次未再向 PR #4358 评论区追加内容。

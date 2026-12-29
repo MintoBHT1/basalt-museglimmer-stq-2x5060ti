@@ -28,7 +28,7 @@ tags:
 - **模型**：`Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt`（STQ_PAIR1，h128 / 32Q / 2KV → GQA 16 / SWA 2048）
 - **GitHub 分支（代码）**：<https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor>（基于作者 head `47926217c`，4 个提交，见下）
 - **GitHub 分享仓库（配置/补丁/数据）**：<https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti>
-- **验证状态**：本分支已重基到作者 head `47926217c`（合并 main `8d5b9b61a`）并在本机（Windows/CUDA 12.8）重新 clean build；通过三项贪心 bit-exact、`--max-running 2` 双并发；seeded top-k（20/100）、logprobs、GBNF 输出与 P1 逐字段一致；第四个提交 `7b4b17ad8` 另通过 8/8 路径逐字段验证（含 2232-token 多 chunk prompt，详见 3.8 与 3.10）。当前生产 bat 仍指向基于 `ec81fa82` 的旧 clean 构建。
+- **验证状态**：本分支已重基到作者 head `47926217c`（合并 main `8d5b9b61a`）并在本机（Windows/CUDA 12.8）重新 clean build；通过三项贪心 bit-exact、`--max-running 2` 双并发；seeded top-k（20/100）、logprobs、GBNF 输出与 P1 逐字段一致；第四个提交 `7b4b17ad8` 另通过 8/8 路径逐字段验证（含 2232-token 多 chunk prompt，详见 3.8 与 3.10）。当前生产 bat 已指向 `basalt-stq-lanes.exe`（`7b4b17ad8`，`47926217c` 之上 4 个提交），切换前与旧生产 exe `ec81fa82` 逐字段 7/7 一致（报告 §4.10）。
 
 ## 0. 最新完整测试结果（2026-12-28）
 
