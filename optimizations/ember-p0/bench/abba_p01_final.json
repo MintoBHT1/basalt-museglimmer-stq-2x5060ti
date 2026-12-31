@@ -1,0 +1,36 @@
+{
+ "short": {
+  "A": {
+   "prefill_tps": 909.03,
+   "decode_tps": 132.18,
+   "avg_win": 4.0,
+   "verify_ms": 25.18
+  },
+  "B": {
+   "prefill_tps": 902.27,
+   "decode_tps": 131.6,
+   "avg_win": 4.0,
+   "verify_ms": 25.25
+  },
+  "hashes": [
+   "aaf3d0c1d1ea"
+  ]
+ },
+ "64k": {
+  "A": {
+   "prefill_tps": 2046.27,
+   "decode_tps": 80.69,
+   "avg_win": 3.8,
+   "verify_ms": 34.04
+  },
+  "B": {
+   "prefill_tps": 1997.6,
+   "decode_tps": 80.6,
+   "avg_win": 3.8,
+   "verify_ms": 34.02
+  },
+  "hashes": [
+   "948faa7b6f48"
+  ]
+ }
+}

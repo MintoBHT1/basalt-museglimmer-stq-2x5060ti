@@ -1,0 +1,53 @@
+{
+ "short": {
+  "A": {
+   "prefill_tps": 908.97,
+   "decode_tps": 128.22,
+   "avg_win": 3.88,
+   "verify_ms": 25.17
+  },
+  "B": {
+   "prefill_tps": 912.3,
+   "decode_tps": 131.91,
+   "avg_win": 4.0,
+   "verify_ms": 25.17
+  },
+  "hashes": [
+   "aaf3d0c1d1ea"
+  ]
+ },
+ "16k": {
+  "A": {
+   "prefill_tps": 2334.47,
+   "decode_tps": 104.18,
+   "avg_win": 3.56,
+   "verify_ms": 28.8
+  },
+  "B": {
+   "prefill_tps": 2330.27,
+   "decode_tps": 103.96,
+   "avg_win": 3.56,
+   "verify_ms": 28.79
+  },
+  "hashes": [
+   "848db1d7494b"
+  ]
+ },
+ "64k": {
+  "A": {
+   "prefill_tps": 2052.5,
+   "decode_tps": 75.65,
+   "avg_win": 3.36,
+   "verify_ms": 32.95
+  },
+  "B": {
+   "prefill_tps": 2048.87,
+   "decode_tps": 82.97,
+   "avg_win": 3.8,
+   "verify_ms": 32.98
+  },
+  "hashes": [
+   "948faa7b6f48"
+  ]
+ }
+}

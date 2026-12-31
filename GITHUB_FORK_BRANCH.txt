@@ -1,4 +1,4 @@
-Code branch: 5 commits on top of PR #4358 head 6fd8293b9d5a102dda4b8a0eee32fca4002d6839 merged with main c3500f696084c8be19189a17c2cd0c7ef59e65a9 (merge commit bb5c816a23a5ff906fd3c0f5fdb853f1b896004b, 2026-12-31):
+Code branch: 6 commits on top of PR #4358 head 6fd8293b9d5a102dda4b8a0eee32fca4002d6839 merged with main c3500f696084c8be19189a17c2cd0c7ef59e65a9 (merge commit bb5c816a23a5ff906fd3c0f5fdb853f1b896004b, 2026-12-31):
 https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor
 
 Commits:
@@ -8,6 +8,7 @@ Commits:
 - 559ad38a8e1abba6500d9e9fd85f75e3332b9c7e  museglimmer: score the main head on both cards (candidate words, STQ port)
 - 5fa1e05c0a6524ac95fda40ba7be81f73f466f2e  museglimmer: run two STQ prompt lanes and produce sliced partial sums in flight
 - 173a6d375a116eb5fc3ec81211a5cea1da9c157c  museglimmer: follow main's geo.chunk in the STQ tensor prompt (drop removed chunk_rows()/cap())
+- 1640c7bc2f707f4277d5725e49e5bde43ae547f3  museglimmer: opt-in draft tree shaping, mapped-host embedding and stage profiler
 
 Previous base (2026-12-28): 47926217ce227e336016a66546c712e989493561, with 4 commits 1d5ec0265 / 8b7222076 / 63e6b93ef / 7b4b17ad8 (fork 8df40bc9).
 
@@ -18,4 +19,5 @@ Notes on the 2026-12-31 adaptation:
 - Patches 01-05 in the share repo apply in order on a clean bb5c816a2 tree and reproduce 173a6d375 tree-exactly (tree 0aa212a2a4ad52e4c8d12d6169e42867c3404184).
 - A/B (old 7b4b17ad8 tree vs new 173a6d375, STQ pack, 2x5060 Ti tensor, int8 KV, spec 16, greedy): short decode 118.2 -> 118.8 t/s (+0.5%); 16K prefill 2143 -> 2166 t/s (+1.1%); decode after 16K 95.2 -> 96.0 t/s (+0.8%); 64K prefill 1907 -> 1916 t/s (+0.5%); decode after 64K 69.6 -> 69.6 (0%); greedy hashes identical. Details: MAIN_ADAPT_2026-12-31.md, raw data bench/adapt_main/.
 - Local Windows builds still use the 3 uncommitted CUDA 12.8 compatibility hacks (release.yml / vmm.cpp / window_gemm.cuh); they are NOT in the branch or patches.
-- Production bat updated to port-adapt\bin\basalt.exe (173a6d375), flags unchanged plus --vram-reserve-mib 864 for 1M int8 KV.
+- Production bat updated to port-adapt\bin\basalt.exe (1640c7bc2), flags unchanged plus --vram-reserve-mib 864 for 1M int8 KV and two opt-in P0 env vars (BASALT_MUSE_TREE_TEMP=1.5, BASALT_MUSE_TENSOR_EMBD_HOST=1).
+- Patch 06-ember-p0-opt-in.patch applies on 173a6d375 and reproduces 1640c7bc2. Unrelated to tensor parallelism: short decode +2.88%, 64K decode +9.67%, 0.70 GiB VRAM -> +113,150 KV positions at 1M, exact logits max_abs_diff 0.0 at 10K/40K/70K/90K, identical token hashes. Full report: optimizations/ember-p0/README.md.

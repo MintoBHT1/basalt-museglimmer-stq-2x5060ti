@@ -239,6 +239,10 @@ A/B on the same STQ pack, 2xRTX 5060 Ti, `--gpu-mode tensor --kv int8 --spec 16`
 
 Upstream fixes in this round and their effect here: `tree_window` row fix (already in our commit 3), `early_rows` tile fix (`6ef4b3b94`, 84-SM only -> 0 here), prompt skip work (`15044f509`, author NVFP4 +3.3-7.4%, but our STQ path already had `draft_reaches`/`kv_only` skips -> only ~+1% total), >212,992-token prompt reuse (`d9b270ed2`, not hit at 16K/64K); long-prompt blocking of concurrent sessions (ParachutePeople) is still un-fixed upstream. Details and raw logs: `MAIN_ADAPT_2026-12-31.md`, `bench/adapt_main/`.
 
+### 3.12 Opt-in P0 optimizations from the Ember single-card report (2026-12-31)
+
+Commit `1640c7bc2` on top of `173a6d375` (patch `06-ember-p0-opt-in.patch`) adds three opt-in optimizations unrelated to tensor parallelism itself: draft-tree proposal shaping (`BASALT_MUSE_TREE_TEMP=1.5`, short decode +2.88% / 64K decode +9.67%), mapped pinned-host `token_embd` on tensor rank 0 (`BASALT_MUSE_TENSOR_EMBD_HOST=1`, 0.70 GiB VRAM -> +113,150 KV positions at 1M), and a stage profiler (`BASALT_MUSE_PROFILE=1`). Interleaved ABBA; exact logits max_abs_diff 0.0 at 10K/40K/70K/90K and identical token hashes under greedy and seeded temp=1.0. Full report and data: `optimizations/ember-p0/README.md`.
+
 ## 4. How to apply the patches
 
 ```bash

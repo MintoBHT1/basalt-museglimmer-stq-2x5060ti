@@ -251,6 +251,10 @@ A/B on the same STQ pack, 2xRTX 5060 Ti, `--gpu-mode tensor --kv int8 --spec 16`
 
 Upstream fixes in this round and their effect here: `tree_window` row fix (already in our commit 3), `early_rows` tile fix (`6ef4b3b94`, 84-SM only -> 0 here), prompt skip work (`15044f509`, author NVFP4 +3.3-7.4%, but our STQ path already had `draft_reaches`/`kv_only` skips -> only ~+1% total), >212,992-token prompt reuse (`d9b270ed2`, not hit at 16K/64K); long-prompt blocking of concurrent sessions (ParachutePeople) is still un-fixed upstream. Details and raw logs: `MAIN_ADAPT_2026-12-31.md`, `bench/adapt_main/`.
 
+### 3.12 Opt-in P0 optimizations from the Ember single-card report (2026-12-31)
+
+Commit `1640c7bc2` on top of `173a6d375` (patch `06-ember-p0-opt-in.patch`) adds three opt-in optimizations unrelated to tensor parallelism itself: draft-tree proposal shaping (`BASALT_MUSE_TREE_TEMP=1.5`, short decode +2.88% / 64K decode +9.67%), mapped pinned-host `token_embd` on tensor rank 0 (`BASALT_MUSE_TENSOR_EMBD_HOST=1`, 0.70 GiB VRAM -> +113,150 KV positions at 1M), and a stage profiler (`BASALT_MUSE_PROFILE=1`). Interleaved ABBA; exact logits max_abs_diff 0.0 at 10K/40K/70K/90K and identical token hashes under greedy and seeded temp=1.0. Full report and data: `optimizations/ember-p0/README.md`.
+
 ## 4. How to apply the patches
 
 ```bash
@@ -529,6 +533,10 @@ Prompt ABBA（temperature 0、1024 tokens、1 warmup + 6 rounds、`--max-running
 | 贪心 hash（3 组） | `745782411869` / `495986361470` / `858008662377` | 相同 | bit-exact |
 
 本轮上游修复及在本机的效果：`tree_window` 行修复（已在本分支提交 3）；`early_rows` 切片修复（`6ef4b3b94`，84-SM 卡 +2.6~4.1%，36-SM 卡为 0）；prompt 跳过工作（`15044f509`，作者 NVFP4 为 16K +3.3% / 64K +6.9% / 128K +7.4%，但我们的 STQ 路径已有 `draft_reaches`/`kv_only` 跳过，总收益仅约 +1%）；>212,992-token 复用（`d9b270ed2`，本机 16K/64K 测试不触及）；长 prompt 阻塞并发会话（ParachutePeople）上游仍未修。详见 `MAIN_ADAPT_2026-12-31.md` 与 `bench/adapt_main/`。
+
+### 3.12 吸收 Ember 单卡报告的 P0 可选优化（2026-12-31）
+
+在 `173a6d375` 之上新增提交 `1640c7bc2`（补丁 `06-ember-p0-opt-in.patch`），三项与双卡张量并行本身无关的可选优化：草稿树提议缩放（`BASALT_MUSE_TREE_TEMP=1.5`，短 decode +2.88% / 64K decode +9.67%）、主卡词表下沉 mapped pinned host（`BASALT_MUSE_TENSOR_EMBD_HOST=1`，释放 0.70 GiB 显存，1M 下多 113,150 KV positions）、分阶段 Profiler（`BASALT_MUSE_PROFILE=1`）。交错 ABBA 实测；10K/40K/70K/90K 精确 logits max_abs_diff 全为 0.0，贪心与固定 seed temp=1.0 输出 token 完全一致。完整报告与原始数据见 `optimizations/ember-p0/README.md`。
 
 ## 4. 如何应用补丁
 

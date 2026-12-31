@@ -1,0 +1,278 @@
+From 1640c7bc2f707f4277d5725e49e5bde43ae547f3 Mon Sep 17 00:00:00 2001
+From: MintoBHT1 <minto@local>
+Date: Thu, 31 Dec 2026 20:15:52 +0800
+Subject: [PATCH] museglimmer: opt-in draft tree shaping, mapped-host embedding
+ and stage profiler
+
+No change to STQ quantization, target math, or 50/50 tensor sharding.
+
+- BASALT_MUSE_TREE_TEMP / DEPTH_DECAY / COUPLE shape the DFlash2 draft tree
+  proposal scales (session.cpp); default unset reproduces the historical
+  1/kTreeTemp constant exactly, and target verification keeps token identity.
+- BASALT_MUSE_TENSOR_EMBD_HOST=1 puts token_embd in mapped pinned host RAM on
+  tensor rank 0, freeing ~0.7 GiB VRAM for the KV pool; bit-exact table data.
+  The dry-run planner accounts for the same saving.
+- BASALT_MUSE_PROFILE=1 prints per-window CUDA-event timings for layers+allreduce
+  and head+words at exit; off by default.
+
+Verified on 2x RTX 5060 Ti, STQ 3.00bpw, int8 KV, spec 16: interleaved ABBA
+short decode +2.9%, 64K decode +9.7%, prefill flat (-0.18%); greedy and
+fixed-seed temp=1.0 token hashes identical; exact logits identical at 10K-90K.
+---
+ src/models/museglimmer/model.cpp          | 22 +++++++--
+ src/models/museglimmer/session.cpp        | 32 ++++++++++++-
+ src/models/museglimmer/tensor.cpp         | 17 +++++--
+ src/models/museglimmer/tensor_forward.cpp | 58 +++++++++++++++++++++++
+ 4 files changed, 120 insertions(+), 9 deletions(-)
+
+diff --git a/src/models/museglimmer/model.cpp b/src/models/museglimmer/model.cpp
+index ffe15baed..fd7e39a82 100644
+--- a/src/models/museglimmer/model.cpp
++++ b/src/models/museglimmer/model.cpp
+@@ -27,6 +27,7 @@
+ #include <algorithm>
+ #include <cmath>
+ #include <cstdio>
++#include <cstdlib>
+ #include <cstring>
+ 
+ namespace basalt::models::museglimmer {
+@@ -165,6 +166,7 @@ const uint8_t* MuseGlimmerModel::matrix_data(const TensorRef& t, core::LoadPlan&
+     it.bytes = t.bytes;
+     void* dp = nullptr;
+     if (host) {
++        const core::OnDevice on(load_dev_);
+         void* hp = nullptr;
+         if (cudaHostAlloc(&hp, t.bytes, cudaHostAllocMapped) != cudaSuccess || !hp) {
+             err = "out of pinned host memory loading " + t.name;
+@@ -366,10 +368,14 @@ model::Result MuseGlimmerModel::plan(const model::LoadRequest& req, core::LoadPl
+     const int64_t qd = (int64_t) g.n_head * g.hd, kd = (int64_t) g.n_kv * g.hd;
+ 
+     // Keep token_embd in mapped pinned host RAM on single-card loads whose weights + workspace + one conversation exceed free VRAM.
++    // Tensor mode opts into the same bit-exact mapped-host table with BASALT_MUSE_TENSOR_EMBD_HOST=1 to trade a small
++    // embedding gather for more KV capacity on the main card (only rank 0 ever reads token_embd).
++    const char* tensor_embd_env = std::getenv("BASALT_MUSE_TENSOR_EMBD_HOST");
++    const bool tensor_embd_host = tensor_ && tensor_embd_env && *tensor_embd_env && std::strcmp(tensor_embd_env, "0") != 0;
+     SingleCardPlacement placement;
+     bool defer_embd = false;
+     std::optional<uint64_t> host_pinnable;
+-    if (!cut_.split() && !tensor_) {
++    if (!cut_.split() && (!tensor_ || tensor_embd_host)) {
+         size_t free_b0 = 0, total_b0 = 0;
+         const cudaError_t mem_err = basalt::core::gpu_mem_info(&free_b0, &total_b0);
+         if (mem_err != cudaSuccess) {
+@@ -378,11 +384,17 @@ model::Result MuseGlimmerModel::plan(const model::LoadRequest& req, core::LoadPl
+                               cudaGetErrorString(mem_err));
+         }
+         host_pinnable = platform::known_pinnable_memory();
+-        placement =
+-            kv_auto ? plan_auto_placement(pack_, req, want, kv_, (uint64_t) free_b0, mem_err == cudaSuccess, host_pinnable, adapter_cost.dense)
+-                    : plan_single_card_placement(pack_, req, want, kv_, (uint64_t) free_b0, mem_err == cudaSuccess, host_pinnable, adapter_cost.dense);
++        if (tensor_embd_host) {
++            const TensorRef* te = pack_.find("token_embd.weight");
++            if (te && (!host_pinnable || *host_pinnable >= te->bytes)) placement.map_embd_host = true;
++            else basalt::log::warn("basalt museglimmer", "BASALT_MUSE_TENSOR_EMBD_HOST ignored: not enough pinnable host RAM");
++        } else {
++            placement =
++                kv_auto ? plan_auto_placement(pack_, req, want, kv_, (uint64_t) free_b0, mem_err == cudaSuccess, host_pinnable, adapter_cost.dense)
++                        : plan_single_card_placement(pack_, req, want, kv_, (uint64_t) free_b0, mem_err == cudaSuccess, host_pinnable, adapter_cost.dense);
++        }
+         // With device KV, `auto` included, leave a resident input table until the other allocations reveal the actual remaining VRAM.
+-        defer_embd = (kv_auto || !req.kv_host_vmm) && mem_err == cudaSuccess && !placement.map_embd_host;
++        defer_embd = !tensor_embd_host && (kv_auto || !req.kv_host_vmm) && mem_err == cudaSuccess && !placement.map_embd_host;
+     }
+ 
+     // Keep the input first in the file reads even when its allocation comes last.
+diff --git a/src/models/museglimmer/session.cpp b/src/models/museglimmer/session.cpp
+index e805926b5..9b7e3c18a 100644
+--- a/src/models/museglimmer/session.cpp
++++ b/src/models/museglimmer/session.cpp
+@@ -3,6 +3,9 @@
+ #include "models/museglimmer/session_internal.hpp"
+ #include "basalt/core/alloc_granule.hpp"
+ 
++#include <cmath>
++#include <cstdlib>
++
+ namespace basalt::models::museglimmer {
+ 
+ Shared::~Shared() {
+@@ -334,8 +337,35 @@ bool Session::init(std::string& err) {
+     if (m_.has_drafter()) ds_ = std::make_unique<DraftState>();
+     lay_own(pick_, lp_, ds_.get(), g_, m_.verify_rows(), [&](size_t bytes) { return alloc(bytes, ok); });
+     if (ds_ && ok) {
++        // Optional draft-tree proposal shaping (no CUDA kernel, no target-math change):
++        // BASALT_MUSE_TREE_TEMP      overall proposal temperature (default 1/kTreeTemp = 0.6)
++        // BASALT_MUSE_TREE_DEPTH_DECAY  per-depth multiplier decay^p on both terms (default 1)
++        // BASALT_MUSE_TREE_COUPLE    extra multiplier on the coupling term (default 1)
++        // Unset => the exact historical 1/kTreeTemp constant for every node.
++        const auto envf = [](const char* name, float fallback, float lo, float hi) {
++            const char* v = std::getenv(name);
++            if (!v || !*v) return fallback;
++            char* end = nullptr;
++            const float x = std::strtof(v, &end);
++            if (end == v || *end != '\0' || !std::isfinite(x)) return fallback;
++            return x < lo ? lo : (x > hi ? hi : x);
++        };
++        const bool shaped = std::getenv("BASALT_MUSE_TREE_TEMP") || std::getenv("BASALT_MUSE_TREE_DEPTH_DECAY") ||
++                            std::getenv("BASALT_MUSE_TREE_COUPLE");
+         float sc[2 * kTreeNodes];
+-        std::fill(sc, sc + 2 * kTreeNodes, 1.0f / kTreeTemp);
++        if (!shaped) {
++            std::fill(sc, sc + 2 * kTreeNodes, 1.0f / kTreeTemp);
++        } else {
++            const float temp = envf("BASALT_MUSE_TREE_TEMP", kTreeTemp, 0.1f, 4.0f);
++            const float decay = envf("BASALT_MUSE_TREE_DEPTH_DECAY", 1.0f, 0.5f, 2.0f);
++            const float couple = envf("BASALT_MUSE_TREE_COUPLE", 1.0f, 0.0f, 4.0f);
++            const float base = 1.0f / temp;
++            float d = 1.0f;
++            for (int p = 0; p < kTreeNodes; ++p, d *= decay) {
++                sc[p] = base * d;
++                sc[kTreeNodes + p] = base * d * couple;
++            }
++        }
+         if (cudaMemcpy(ds_->tree_scale, sc, sizeof sc, cudaMemcpyHostToDevice) != cudaSuccess) ok = false;
+     }
+     if (ds_ && ok) {   // the rings in the fixed region (new pages come cleared); the drafts' and the commits' pinned staging
+diff --git a/src/models/museglimmer/tensor.cpp b/src/models/museglimmer/tensor.cpp
+index e005f1d83..f90d2cc43 100644
+--- a/src/models/museglimmer/tensor.cpp
++++ b/src/models/museglimmer/tensor.cpp
+@@ -26,6 +26,7 @@
+ #include "basalt/program/flag_rules.hpp"
+ 
+ #include <algorithm>
++#include <cstdlib>
+ #include <cstring>
+ #include <string>
+ #include <utility>
+@@ -538,9 +539,16 @@ model::Result MuseGlimmerModel::tensor_fit(int64_t want, uint64_t vision_extra,
+     for (const model::KvFloorLaid& l : laid) floor_extras_.push_back(l.extra);
+     floor_shape_ = floor_shapes_[0];
+     ctx_ = want;
+-    basalt::log::info("basalt museglimmer",
+-                      "weights: %.2f GiB of %s tensor-sharded across 2 cards; context %lld x %d sessions, %s KV",
+-                      (double) weight_bytes_ / (double) (1ull << 30), pack_.has_stq ? "STQ_PAIR1" : "NVFP4", (long long) ctx_, n_sess, kv_name(kv_));
++    if (host_embedding_bytes_ > 0)
++        basalt::log::info("basalt museglimmer",
++                          "weights: %.2f GiB of %s tensor-sharded across 2 cards + %.2f GiB in pinned RAM (token_embd mapped); "
++                          "context %lld x %d sessions, %s KV",
++                          (double) weight_bytes_ / (double) (1ull << 30), pack_.has_stq ? "STQ_PAIR1" : "NVFP4",
++                          (double) host_embedding_bytes_ / (double) (1ull << 30), (long long) ctx_, n_sess, kv_name(kv_));
++    else
++        basalt::log::info("basalt museglimmer",
++                          "weights: %.2f GiB of %s tensor-sharded across 2 cards; context %lld x %d sessions, %s KV",
++                          (double) weight_bytes_ / (double) (1ull << 30), pack_.has_stq ? "STQ_PAIR1" : "NVFP4", (long long) ctx_, n_sess, kv_name(kv_));
+     return {};
+ }
+ 
+@@ -579,8 +587,11 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
+         return;
+     }
+ 
++    const char* tensor_embd_env = std::getenv("BASALT_MUSE_TENSOR_EMBD_HOST");
++    const bool embd_host = tensor_embd_env && *tensor_embd_env && std::strcmp(tensor_embd_env, "0") != 0;
+     uint64_t sharded_layer_w = 0, replicated_norm_w = 0, main_only_w = 0, draft1_w = 0;
+     for (const auto& [name, t] : pack.tensors) {
++        if (embd_host && ask.host_available >= t.bytes && name == "token_embd.weight") continue;   // mapped pinned host RAM instead of card 0
+         if (name.starts_with("dflash.")) {
+             if (name.find(".ffn_gate.") != std::string::npos || name.find(".ffn_up.") != std::string::npos || name.find(".ffn_down.") != std::string::npos)
+                 draft1_w += core::cuda_malloc_bytes(t.bytes / 2);
+diff --git a/src/models/museglimmer/tensor_forward.cpp b/src/models/museglimmer/tensor_forward.cpp
+index 0c8d5fccd..3dd7d6843 100644
+--- a/src/models/museglimmer/tensor_forward.cpp
++++ b/src/models/museglimmer/tensor_forward.cpp
+@@ -13,6 +13,8 @@
+ #include <algorithm>
+ #include <array>
+ #include <cmath>
++#include <cstdio>
++#include <cstdlib>
+ #include <cstring>
+ #include <exception>
+ #include <stdexcept>
+@@ -25,6 +27,57 @@ namespace {
+ 
+ constexpr size_t align128(size_t n) { return (n + 127) & ~(size_t) 127; }
+ 
++// Opt-in per-window CUDA-event stage profiler (BASALT_MUSE_PROFILE=1). Off by default: no events, no extra sync.
++// It separates the two-card layer loop (including cross-card all-reduce) from head/words work, so the cost of
++// tensor-parallel exchange and of the draft/verify split can be measured instead of guessed.
++struct WindowProfile;
++WindowProfile& window_profile();
++
++struct WindowProfile {
++    bool on = false;
++    cudaEvent_t ev0 = nullptr, ev1 = nullptr, ev2 = nullptr;
++    double layers_ms = 0, head_ms = 0, total_ms = 0;
++    long long windows = 0;
++    WindowProfile() {
++        const char* v = std::getenv("BASALT_MUSE_PROFILE");
++        if (!v || !*v || !std::strcmp(v, "0")) return;
++        on = cudaEventCreate(&ev0) == cudaSuccess && cudaEventCreate(&ev1) == cudaSuccess &&
++             cudaEventCreate(&ev2) == cudaSuccess;
++        if (on)
++            std::atexit([] {
++                WindowProfile& p = window_profile();
++                if (p.windows == 0) return;
++                std::fprintf(stderr,
++                             "[muse-profile] windows=%lld layers+allreduce=%.3f ms head+words=%.3f ms total=%.3f ms per window\n",
++                             p.windows, p.layers_ms / p.windows, p.head_ms / p.windows, p.total_ms / p.windows);
++            });
++    }
++    void begin(cudaStream_t s) {
++        if (on) cudaEventRecord(ev0, s);
++    }
++    void mark_layers(cudaStream_t s) {
++        if (on) cudaEventRecord(ev1, s);
++    }
++    void end(cudaStream_t s) {
++        if (!on) return;
++        cudaEventRecord(ev2, s);
++        cudaEventSynchronize(ev2);
++        float a = 0, b = 0, c = 0;
++        cudaEventElapsedTime(&a, ev0, ev1);
++        cudaEventElapsedTime(&b, ev1, ev2);
++        cudaEventElapsedTime(&c, ev0, ev2);
++        layers_ms += a;
++        head_ms += b;
++        total_ms += c;
++        ++windows;
++    }
++};
++
++WindowProfile& window_profile() {
++    static WindowProfile p;
++    return p;
++}
++
+ /// One card's inbox: the flags it waits on, then the partial sums and the embedded rows the other card sends it.
+ struct InboxLayout {
+     size_t flags = 0, sums = 0;
+@@ -796,11 +849,15 @@ bool Session::tensor_window(int rows, int head, float* logits, uint64_t shape, s
+             if (!load.end(st, err)) return false;
+         }
+     }
++    WindowProfile& prof = window_profile();
++    prof.begin(stream_);
+     for (int r = kTensorCards - 1; r >= 0; --r) run(r, true, [&](int) { tensor_begin(r, rows); });
+     for (int l = 0; l < g_.n_layers; ++l)
+         for (int r = kTensorCards - 1; r >= 0; --r) run(r, false, [&](int) { tensor_layer(l, r, rows, tree, words > 0); });
++    prof.mark_layers(stream_);
+     if (words == 0) {
+         run(0, false, [&](int) { tensor_head(rows, head, logits); });
++        prof.end(stream_);
+         return check(err);
+     }
+     WindowHead& w = ts.window;
+@@ -815,6 +872,7 @@ bool Session::tensor_window(int rows, int head, float* logits, uint64_t shape, s
+     cudaStreamWaitEvent(stream_, w.listed, 0);
+     bk::place_words(w.words_h, head, words, (int) w.first1, g_.n_vocab, logits, stream_);
+     cudaEventRecord(w.placed, stream_);
++    prof.end(stream_);
+     return check(err);
+ }
+ 
+-- 
+2.55.0.windows.3
+

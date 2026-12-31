@@ -1,0 +1,17 @@
+{
+ "tag": "final_req",
+ "env": ["BASALT_MUSE_TREE_TEMP=1.5", "BASALT_MUSE_TENSOR_EMBD_HOST=1"],
+ "serve_flags": "--gpu 0,1 --gpu-mode tensor --kv int8 --max-context 1048576 --spec 16 --vision dynamic --max-running 2 --reasoning-effort medium --vram-reserve-mib 864",
+ "engine_log": [
+  "weights: 11.85 GiB of STQ_PAIR1 tensor-sharded across 2 cards + 0.70 GiB in pinned RAM (token_embd mapped); context 1048576 x 2 sessions, int8 KV",
+  "KV pool: 12.47 GiB over the cards for the running slots' logits (106 MiB each at least), rings and cells, 839434 positions in all (6.9 KiB each)",
+  "basalt serve: 6318 MiB of VRAM free with everything loaded"
+ ],
+ "request": {
+  "status": "ok",
+  "usage": {"prompt_tokens": 153, "completion_tokens": 8, "total_tokens": 161,
+            "prompt_tokens_details": {"cached_tokens": 0},
+            "completion_tokens_details": {"reasoning_tokens": 5}},
+  "finish_reason": "length"
+ }
+}

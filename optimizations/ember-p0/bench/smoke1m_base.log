@@ -1,0 +1,12 @@
+[server] legend   pp=prompt read  tg=generation  c=cached  acc=drafts accepted  dl=tokens per window  hit=expert cache  pcie=routed experts over PCIe
+[server] ready    http://127.0.0.1:8000/v1  openai+anthropic  stats http://127.0.0.1:8000/
+[server] muse393  kv=int8 ctx=1048576 reserve=864MiB max-running=2 verify-window=16 temp=1.0 top_p=0.95 top_k=64 vision=gpu0
+[server] engine log: C:\Users\29727\.cache\basalt\5517e78a420dbdad\engine.log
+[server] warning  conversation cache is off and more than one conversation runs at a time: displaced conversations may have to be read again; --conversation-cache-mib parks them
+[server] planning weight allocation
+[server] placed   cuda0 2.5GiB 1.3s
+[server] placed   cuda1 0.7GiB 1.7s
+[server] loaded   3.1GiB 2.1s  cuda0=2.4GiB cuda1=0.7GiB
+[server] slots    slots 2 × up to 1048576 ctx, others queue
+[server] weights  loaded, ctx=1048576 images=on
+[server] video    off, no FFmpeg libraries found (tried avformat-63.dll, avformat-62.dll, avformat-61.dll, avformat-60.dll)

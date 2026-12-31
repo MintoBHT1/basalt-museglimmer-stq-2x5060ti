@@ -1,0 +1,112 @@
+{
+ "env": [
+  "BASALT_MUSE_TREE_TEMP=1.5",
+  "BASALT_MUSE_TENSOR_EMBD_HOST=1"
+ ],
+ "logits": [
+  {
+   "tokens": 10240,
+   "rows": 1,
+   "rc": [
+    0,
+    0
+   ],
+   "max_abs_diff": 0.0,
+   "top5_same": true,
+   "top5_max_abs_diff": 0.0,
+   "prompt_ms": [
+    4709,
+    4732
+   ]
+  },
+  {
+   "tokens": 40960,
+   "rows": 1,
+   "rc": [
+    0,
+    0
+   ],
+   "max_abs_diff": 0.0,
+   "top5_same": true,
+   "top5_max_abs_diff": 0.0,
+   "prompt_ms": [
+    19875,
+    20039
+   ]
+  },
+  {
+   "tokens": 71680,
+   "rows": 1,
+   "rc": [
+    0,
+    0
+   ],
+   "max_abs_diff": 0.0,
+   "top5_same": true,
+   "top5_max_abs_diff": 0.0,
+   "prompt_ms": [
+    38100,
+    38024
+   ]
+  },
+  {
+   "tokens": 92160,
+   "rows": 1,
+   "rc": [
+    0,
+    0
+   ],
+   "max_abs_diff": 0.0,
+   "top5_same": true,
+   "top5_max_abs_diff": 0.0,
+   "prompt_ms": [
+    51001,
+    51496
+   ]
+  }
+ ],
+ "tokens": [
+  {
+   "case": "16k_greedy",
+   "hash_base": "dccb6f80451a",
+   "hash_opt": "dccb6f80451a",
+   "same": true,
+   "prompt_ms": [
+    7637,
+    7647
+   ],
+   "gen_ms": [
+    340,
+    337
+   ]
+  },
+  {
+   "case": "64k_greedy",
+   "hash_base": "948faa7b6f48",
+   "hash_opt": "948faa7b6f48",
+   "same": true,
+   "prompt_ms": [
+    34610,
+    34699
+   ],
+   "gen_ms": [
+    458,
+    416
+   ]
+  },
+  {
+   "case": "16k_temp1",
+   "hash_base": "f979213c10cb",
+   "hash_opt": "f979213c10cb",
+   "same": true,
+   "prompt_ms": [
+    7639,
+    7647
+   ],
+   "gen_ms": [
+    401,
+    389
+   ]
+  }
+ ]
+}
