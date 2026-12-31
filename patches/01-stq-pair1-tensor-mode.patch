@@ -1,21 +1,21 @@
 diff --git a/src/models/museglimmer/model.cpp b/src/models/museglimmer/model.cpp
-index fc3a9d0a0..192311bf5 100644
+index 731179034..ffe15baed 100644
 --- a/src/models/museglimmer/model.cpp
 +++ b/src/models/museglimmer/model.cpp
-@@ -419,7 +419,7 @@ model::Result MuseGlimmerModel::plan(const model::LoadRequest& req, core::LoadPl
+@@ -423,7 +423,7 @@ model::Result MuseGlimmerModel::plan(const model::LoadRequest& req, core::LoadPl
          }
      }
-     if (pack_.has_stq) {
+     if (pack_.stq_trunk()) {
 -        for (int c = 0; c < cut_.cards(); ++c) {
 +        for (int c = 0; c < cards(); ++c) {
              const core::OnDevice on(device_of(c));
              stq_dense_prepare_device();
          }
 diff --git a/src/models/museglimmer/model.hpp b/src/models/museglimmer/model.hpp
-index 5b05fd292..80ff11cc0 100644
+index 9e983f9c1..b96566301 100644
 --- a/src/models/museglimmer/model.hpp
 +++ b/src/models/museglimmer/model.hpp
-@@ -346,6 +346,13 @@ private:
+@@ -373,6 +373,13 @@ private:
      /// A matrix's halves by K: to[card][half] takes a half onto a card (null: that card goes without it).
      bool mat_k_shard(const std::string& name, int64_t rows, int64_t K, core::LoadPlan& reads, int file,
                       std::vector<uint8_t>& host_tmp, std::vector<uint8_t>& host_shard, Mat* const (&to)[2][2], std::string& err);
@@ -30,10 +30,10 @@ index 5b05fd292..80ff11cc0 100644
                             std::vector<uint8_t>& host_shard, std::string& err);
      model::Result tensor_fit(int64_t want, uint64_t vision_extra, uint64_t vision_modules);
 diff --git a/src/models/museglimmer/prompt.cpp b/src/models/museglimmer/prompt.cpp
-index c0147fd45..947231163 100644
+index 6abce047e..0b10d24a2 100644
 --- a/src/models/museglimmer/prompt.cpp
 +++ b/src/models/museglimmer/prompt.cpp
-@@ -664,6 +664,88 @@ void PromptPath::forward(int l0, int l1, int rows, int64_t pos0, const int32_t*
+@@ -718,6 +718,88 @@ void PromptPath::forward(int l0, int l1, int rows, int64_t pos0, const int32_t*
      }
  }
  
@@ -123,7 +123,7 @@ index c0147fd45..947231163 100644
      const MuseGlimmerModel& m = *m_;
      const Geometry& g = m.geo();
 diff --git a/src/models/museglimmer/prompt.hpp b/src/models/museglimmer/prompt.hpp
-index 4b3d5e4fe..95a6a6e68 100644
+index 84b76dc23..aa908fa3b 100644
 --- a/src/models/museglimmer/prompt.hpp
 +++ b/src/models/museglimmer/prompt.hpp
 @@ -10,6 +10,7 @@
@@ -134,7 +134,7 @@ index 4b3d5e4fe..95a6a6e68 100644
  #include "basalt/models/museglimmer/kernels.hpp"
  #include "models/museglimmer/split_blas.hpp"
  
-@@ -92,6 +93,10 @@ public:
+@@ -94,6 +95,10 @@ public:
      /// these and no tap taken here follows it, ends at its keys and values, and x_rows() is then not the residual.
      void forward(int l0, int l1, int rows, int64_t pos0, const int32_t* pos, const std::vector<SegKv>& caches, cudaStream_t st,
                   bool paced, int adapter = -1, bool taps = true, bool kv_only = false);
@@ -146,19 +146,19 @@ index 4b3d5e4fe..95a6a6e68 100644
      float* xn_rows() const { return tmp_; }    ///< the next STQ or 8-bit layer's normed input rows [chunk][E] (fp32)
      void* a4_rows() const { return a4_; }      ///< a product's input rows as NVFP4 (fp4_dense::act_bytes(rows, cols))
 diff --git a/src/models/museglimmer/session_internal.hpp b/src/models/museglimmer/session_internal.hpp
-index fbe2d0f55..dc0546c16 100644
+index 5aaf0e863..393f5129d 100644
 --- a/src/models/museglimmer/session_internal.hpp
 +++ b/src/models/museglimmer/session_internal.hpp
-@@ -377,6 +377,7 @@ private:
-     void tensor_draft_head(const void* packed, int rows, float* logits, cudaStream_t s);
-     bool tensor_window(int rows, int head, float* logits, uint64_t shape, std::string& err, bool tree = false);
-     void tensor_prompt(const int32_t* tokens, const float* rows, int n, int64_t pos0, int lane = 0);
+@@ -385,6 +385,7 @@ private:
+     /// `drafted`, `kv_only`: as split_prompt takes them.
+     void tensor_prompt(const int32_t* tokens, const float* rows, int n, int64_t pos0, int lane = 0, bool drafted = true,
+                        bool kv_only = false);
 +    void tensor_prompt_stq(const int32_t* tokens, const float* rows, int n, int64_t pos0);
      int tensor_read(const model::PrefillRequest& r, int t0);
      // batch_draft.cpp: draft_begin of ss[0..count) (sessions of this model), as passes of as many blocks as the main
      // scratch's rows hold
 diff --git a/src/models/museglimmer/tensor.cpp b/src/models/museglimmer/tensor.cpp
-index eaee7b16c..a7c353f50 100644
+index f07522df3..511585a7b 100644
 --- a/src/models/museglimmer/tensor.cpp
 +++ b/src/models/museglimmer/tensor.cpp
 @@ -16,6 +16,7 @@
@@ -169,8 +169,15 @@ index eaee7b16c..a7c353f50 100644
  #include "basalt/kernels/logprobs.hpp"
  #include "basalt/kernels/nvfp4_planes.hpp"
  #include "basalt/kernels/window_gemm.hpp"
-@@ -71,16 +72,28 @@ uint64_t draft_head_bytes1(const Geometry& g, int rows) {
-            core::cuda_malloc_bytes(R * chunks * (uint64_t) kernels::logprob_part_floats(g.draft.top_k) * 4);
+@@ -72,23 +73,34 @@ uint64_t draft_head_bytes1(const Geometry& g, int rows) {
+ }
+ 
+ const char* tensor_refusal(const Pack& pack, bool kv_host_vmm) {
+-    if (pack.stq_trunk()) return "gpu-mode tensor: STQ-Trellis packs run on one card or split mode";
+     if (pack.stq_drafter()) return "gpu-mode tensor: a pack with an STQ_PAIR1 drafter runs on one card or split mode";
+     if (pack.mx8) return "gpu-mode tensor: 8-bit (MXFP8) packs run on one card or split mode";
+     if (kv_host_vmm) return "gpu-mode tensor: --kv-resident host runs on one card or split mode";
+     return nullptr;
  }
  
 -bool tensor_fits(const Geometry& g, std::string& err) {
@@ -199,27 +206,16 @@ index eaee7b16c..a7c353f50 100644
      if (E % 8 != 0 || E > 8192 || qd % 128 != 0 || kd % 128 != 0 || !nvfp4p::fits(2 * qd + 2 * kd, E) ||
          !nvfp4p::fits(E, qd) || !nvfp4p::fits(ff, E) || !nvfp4p::fits(E, ff)) {
          err = "gpu-mode tensor: sharded projections do not align to NVFP4 tile boundaries";
-@@ -95,10 +108,6 @@ bool tensor_fits(const Geometry& g, std::string& err) {
- }
- 
- bool MuseGlimmerModel::tensor_open(const model::GpuCards& cards, std::string& err) {
--    if (pack_.has_stq) {
--        err = "gpu-mode tensor: STQ-Trellis packs run on one card or split mode";
--        return false;
--    }
-     if (pack_.mx8) {
-         err = "gpu-mode tensor: 8-bit (MXFP8) packs run on one card or split mode";
-         return false;
-@@ -111,7 +120,7 @@ bool MuseGlimmerModel::tensor_open(const model::GpuCards& cards, std::string& er
+@@ -111,7 +123,7 @@ bool MuseGlimmerModel::tensor_open(const model::GpuCards& cards, std::string& er
          err = "gpu-mode tensor: requires 2 GPUs";
          return false;
      }
 -    if (!tensor_fits(pack_.geo, err)) return false;
 +    if (!tensor_fits(pack_.geo, pack_.has_stq, err)) return false;
      tensor_ = pack_.geo.tensor = true;
+     pack_.geo.chunk = kSmallChunk;   // two chunks at a time: each card holds two sets of buffers
      tensor_devs_ = {cards.cards[0].device, cards.cards[1].device};
-     kernels::wgemm::plan_device(tensor_devs_[0]);
-@@ -246,6 +255,148 @@ bool MuseGlimmerModel::mat_k_shard(const std::string& name, int64_t rows, int64_
+@@ -247,6 +259,148 @@ bool MuseGlimmerModel::mat_k_shard(const std::string& name, int64_t rows, int64_
      return true;
  }
  
@@ -368,7 +364,7 @@ index eaee7b16c..a7c353f50 100644
  bool MuseGlimmerModel::tensor_load_layer(int l, core::LoadPlan& reads, int file, std::vector<uint8_t>& host_tmp,
                                           std::vector<uint8_t>& host_shard, std::string& err) {
      const Geometry& g = pack_.geo;
-@@ -262,25 +413,50 @@ bool MuseGlimmerModel::tensor_load_layer(int l, core::LoadPlan& reads, int file,
+@@ -263,25 +417,50 @@ bool MuseGlimmerModel::tensor_load_layer(int l, core::LoadPlan& reads, int file,
          w[rank]->sh.n_head = g.n_head / 2;
          w[rank]->sh.n_kv = g.n_kv / 2;
          w[rank]->rope = w[rank]->sh.window > 0 ? rope_swa_[(size_t) rank] : rope_full_;
@@ -436,7 +432,7 @@ index eaee7b16c..a7c353f50 100644
  
      for (int rank = 0; rank < kTensorCards; ++rank) {
          load_dev_ = device_of(rank);
-@@ -288,10 +464,16 @@ bool MuseGlimmerModel::tensor_load_layer(int l, core::LoadPlan& reads, int file,
+@@ -289,10 +468,16 @@ bool MuseGlimmerModel::tensor_load_layer(int l, core::LoadPlan& reads, int file,
          if (!(w[rank]->attn_norm = norm(b + "attn_norm.weight", true, err)) ||
              !(w[rank]->post_attn = norm(b + "post_attention_norm.weight", true, err)) ||
              !(w[rank]->ffn_norm = norm(b + "ffn_norm.weight", true, err)) ||
@@ -456,7 +452,7 @@ index eaee7b16c..a7c353f50 100644
      }
      return true;
  }
-@@ -345,8 +527,8 @@ model::Result MuseGlimmerModel::tensor_fit(int64_t want, uint64_t vision_extra,
+@@ -346,8 +531,8 @@ model::Result MuseGlimmerModel::tensor_fit(int64_t want, uint64_t vision_extra,
      floor_shape_ = floor_shapes_[0];
      ctx_ = want;
      basalt::log::info("basalt museglimmer",
@@ -467,18 +463,7 @@ index eaee7b16c..a7c353f50 100644
      return {};
  }
  
-@@ -360,10 +542,6 @@ std::string MuseGlimmerModel::tensor_report(int card) const {
- 
- void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t want, KvType kv, model::MemoryPlan& p) {
-     const Geometry& g = pack.geo;
--    if (pack.has_stq) {
--        p.why = "gpu-mode tensor: STQ-Trellis packs run on one card or split mode";
--        return;
--    }
-     if (pack.mx8) {
-         p.why = "gpu-mode tensor: 8-bit (MXFP8) packs run on one card or split mode";
-         return;
-@@ -373,7 +551,7 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
+@@ -366,7 +551,7 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
          return;
      }
      std::string fit_err;
@@ -487,7 +472,7 @@ index eaee7b16c..a7c353f50 100644
          p.why = fit_err;
          return;
      }
-@@ -406,7 +584,20 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
+@@ -399,7 +584,20 @@ void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t w
              if (t.type == kTypeBF16) replicated_norm_w += core::cuda_malloc_bytes(t.bytes * 2);
              else if (t.type == kTypeNvfp4Planes)   // the attention's output: both halves on each card
                  sharded_layer_w += core::cuda_malloc_bytes(t.bytes / 2) * (name.ends_with(".attn_output.weight") ? 2 : 1);
@@ -510,7 +495,7 @@ index eaee7b16c..a7c353f50 100644
              main_only_w += core::cuda_malloc_bytes(t.type == kTypeBF16 ? t.bytes * 2 : t.bytes);
          }
 diff --git a/src/models/museglimmer/tensor.hpp b/src/models/museglimmer/tensor.hpp
-index 454f453bf..f6465b320 100644
+index a1640cbf1..268cd666e 100644
 --- a/src/models/museglimmer/tensor.hpp
 +++ b/src/models/museglimmer/tensor.hpp
 @@ -7,6 +7,8 @@
@@ -531,9 +516,9 @@ index 454f453bf..f6465b320 100644
 +/// True when `g` divides evenly across two cards on tile boundaries (NVFP4, or STQ_PAIR1 dense when `has_stq`).
 +bool tensor_fits(const Geometry& g, bool has_stq, std::string& err);
  
- /// The dry run of a tensor-parallel start (memory_plan.hpp).
- void plan_tensor_memory(const model::MemoryAsk& ask, const Pack& pack, int64_t want, KvType kv, model::MemoryPlan& p);
-@@ -92,6 +94,13 @@ struct TensorShared {
+ /// Why `pack` cannot run on two cards at once, whatever they hold, or null: only NVFP4 products are divided, the drafter's too.
+ const char* tensor_refusal(const Pack& pack, bool kv_host_vmm);
+@@ -96,6 +98,13 @@ struct TensorShared {
      DraftHead head;                          ///< with a drafter
      double link_clocks = 0.0;                ///< clocks a byte takes over the slower card's link with both ways in use (peer access: 0)
      TpLink decode_link[kTensorCards];
@@ -548,7 +533,7 @@ index 454f453bf..f6465b320 100644
      std::set<uint64_t> loaded;               ///< the sets of kernels the windows so far have put on the cards (tensor_window)
      /// Two chunks of a long read run at once: lane 0 on the sessions' own prompt paths and streams, lane 1 on these.
 diff --git a/src/models/museglimmer/tensor_forward.cpp b/src/models/museglimmer/tensor_forward.cpp
-index 203420a5e..6f66583ab 100644
+index 7908096f4..761aeb464 100644
 --- a/src/models/museglimmer/tensor_forward.cpp
 +++ b/src/models/museglimmer/tensor_forward.cpp
 @@ -14,7 +14,9 @@
@@ -706,70 +691,10 @@ index 203420a5e..6f66583ab 100644
      TensorShared& ts = *sh_->tensor;
      Shared& x = rank == 0 ? *x_ : *ts.sh1;
      const cudaStream_t st = rank == 0 ? stream_ : ts.stream1;
-@@ -553,7 +671,70 @@ bool Session::tensor_window(int rows, int head, float* logits, uint64_t shape, s
- // its last product reads, a sixth of a partial sum's bytes, and both cards run that product over all the heads; the MLP's
+@@ -554,6 +672,10 @@ bool Session::tensor_window(int rows, int head, float* logits, uint64_t shape, s
  // partial sums cross packed. The chunk before it on the other lane has written and read a layer's cells before this one writes
  // them (PromptLane::read), so two chunks can be in flight.
-+// [stq] one prompt chunk on both cards: card 0 embeds the tokens (or stages a picture's rows), the rows cross to card 1
-+// through page-locked memory, then a host thread per card runs the chunk's layers over its STQ shards; the O and down
-+// partial sums cross inside forward_stq_tp through tp_allreduce_f32. Card 0's drafter taps land in its rings.
-+void Session::tensor_prompt_stq(const int32_t* tokens, const float* pic, int n, int64_t pos0) {
-+    TensorShared& ts = *sh_->tensor;
-+    if (*ts.err_host != 0) throw std::runtime_error("tensor-parallel peer synchronization timed out");
-+    if (n <= 0) return;
-+    if ((int64_t) n > chunk_rows(g_)) throw std::runtime_error("museglimmer tensor-prompt: chunk wider than chunk_rows");
-+    const int E = g_.n_embd;
-+    PromptPath* const p[kTensorCards] = {&sh_->prompt, &ts.sh1->prompt};
-+    const cudaStream_t st[kTensorCards] = {stream_, ts.stream1};
-+    const std::vector<SegKv>* const caches[kTensorCards] = {&caches_, &tensor_caches_};
-+    const int32_t* pos[kTensorCards] = {nullptr, nullptr};
-+    {
-+        const core::OnDevice on(ts.devs[0]);
-+        pos[0] = tokens ? p[0]->tensor_embed(tokens, n, pos0, st[0]) : p[0]->tensor_picture(pic, n, pos0, st[0]);
-+    }
-+    {
-+        const core::OnDevice on(ts.devs[1]);
-+        pos[1] = p[1]->positions(n, pos0, st[1]);
-+    }
-+    {
-+        const core::OnDevice on(ts.devs[0]);
-+        if (cudaMemcpyAsync(ts.stq_stage, p[0]->x_rows(), (size_t) n * (size_t) E * 4, cudaMemcpyDeviceToHost, st[0]) != cudaSuccess)
-+            throw std::runtime_error("museglimmer tensor-prompt: cannot stage the chunk rows");
-+        if (cudaEventRecord(ts.stq_ev[0], st[0]) != cudaSuccess)
-+            throw std::runtime_error("museglimmer tensor-prompt: cannot record the staged rows");
-+    }
-+    {
-+        const core::OnDevice on(ts.devs[1]);
-+        if (cudaStreamWaitEvent(st[1], ts.stq_ev[0], 0) != cudaSuccess ||
-+            cudaMemcpyAsync(p[1]->x_rows(), ts.stq_stage, (size_t) n * (size_t) E * 4, cudaMemcpyHostToDevice, st[1]) != cudaSuccess)
-+            throw std::runtime_error("museglimmer tensor-prompt: cannot copy the chunk rows");
-+    }
-+    std::exception_ptr err1 = nullptr;
-+    std::thread th([&] {
-+        try {
-+            const core::OnDevice on(ts.devs[1]);
-+            p[1]->forward_stq_tp(1, n, pos0, pos[1], *caches[1], st[1], ts.stq_sync, ts.stq_prompt_sc[1], false);
-+        } catch (...) { err1 = std::current_exception(); }
-+    });
-+    std::exception_ptr err0 = nullptr;
-+    try {
-+        const core::OnDevice on(ts.devs[0]);
-+        p[0]->forward_stq_tp(0, n, pos0, pos[0], *caches[0], st[0], ts.stq_sync, ts.stq_prompt_sc[0], m_.has_drafter());
-+    } catch (...) { err0 = std::current_exception(); }
-+    th.join();
-+    if (err0) std::rethrow_exception(err0);
-+    if (err1) std::rethrow_exception(err1);
-+    if (cudaStreamSynchronize(st[0]) != cudaSuccess || cudaStreamSynchronize(st[1]) != cudaSuccess)
-+        throw std::runtime_error("museglimmer tensor-prompt: a card's stream failed");
-+    if (ds_ && m_.has_drafter()) {   // card 0's drafter rings from the chunk's taps
-+        const core::OnDevice on(ts.devs[0]);
-+        p[0]->draft_commit(*ds_, n, pos0, st[0]);
-+        if (cudaStreamSynchronize(st[0]) != cudaSuccess)
-+            throw std::runtime_error("museglimmer tensor-prompt: the drafter's commit failed");
-+    }
-+}
-+
- void Session::tensor_prompt(const int32_t* tokens, const float* pic, int n, int64_t pos0, int k) {
+ void Session::tensor_prompt(const int32_t* tokens, const float* pic, int n, int64_t pos0, int k, bool drafted, bool kv_only) {
 +    if (m_.pack().has_stq) {   // [stq] synchronous two-thread STQ prompt chunk (O and down partial sums cross on tp_allreduce)
 +        tensor_prompt_stq(tokens, pic, n, pos0);
 +        return;

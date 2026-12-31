@@ -1,0 +1,201 @@
+basalt: system: Windows, CUDA driver 13.3 / runtime 12.8
+basalt: gpus: tensor; RTX 5060 Ti (nvidia-smi 0) main, share 0.50; RTX 5060 Ti (nvidia-smi 1) tensor, share 0.50 (equal)
+basalt load: planning
+basalt museglimmer: drafter: DFlash 2, 5 layers, blocks of 16, 1.74 GiB as the release stores it
+basalt museglimmer: weights: 12.55 GiB of STQ_PAIR1 tensor-sharded across 2 cards; context 8192 x 1 sessions, int8 KV
+basalt load: total 3374781480
+basalt load: weights 0 3374781480
+basalt load: share cuda0 0 2635326024
+basalt load: share cuda1 0 739455456
+basalt load: stages cuda0, cuda1
+basalt load: into cuda0
+basalt load: weights 50331648 3374781480
+basalt load: share cuda0 50331648 2635326024
+basalt load: weights 100663296 3374781480
+basalt load: share cuda0 100663296 2635326024
+basalt load: weights 150994944 3374781480
+basalt load: share cuda0 150994944 2635326024
+basalt load: weights 201326592 3374781480
+basalt load: share cuda0 201326592 2635326024
+basalt load: weights 251658240 3374781480
+basalt load: share cuda0 251658240 2635326024
+basalt load: weights 301989888 3374781480
+basalt load: share cuda0 301989888 2635326024
+basalt load: weights 352321536 3374781480
+basalt load: share cuda0 352321536 2635326024
+basalt load: weights 402653184 3374781480
+basalt load: share cuda0 402653184 2635326024
+basalt load: weights 452984832 3374781480
+basalt load: share cuda0 452984832 2635326024
+basalt load: weights 503316480 3374781480
+basalt load: share cuda0 503316480 2635326024
+basalt load: weights 553648128 3374781480
+basalt load: share cuda0 553648128 2635326024
+basalt load: weights 603979776 3374781480
+basalt load: share cuda0 603979776 2635326024
+basalt load: weights 654311424 3374781480
+basalt load: share cuda0 654311424 2635326024
+basalt load: weights 704643072 3374781480
+basalt load: share cuda0 704643072 2635326024
+basalt load: weights 754974720 3374781480
+basalt load: share cuda0 754974720 2635326024
+basalt load: weights 790261764 3374781480
+basalt load: share cuda0 790261764 2635326024
+basalt load: weights 840593412 3374781480
+basalt load: share cuda0 840593412 2635326024
+basalt load: weights 890925060 3374781480
+basalt load: share cuda0 890925060 2635326024
+basalt load: weights 941256708 3374781480
+basalt load: share cuda0 941256708 2635326024
+basalt load: weights 991588356 3374781480
+basalt load: share cuda0 991588356 2635326024
+basalt load: weights 1041920004 3374781480
+basalt load: share cuda0 1041920004 2635326024
+basalt load: weights 1092251652 3374781480
+basalt load: share cuda0 1092251652 2635326024
+basalt load: weights 1142583300 3374781480
+basalt load: share cuda0 1142583300 2635326024
+basalt load: weights 1192914948 3374781480
+basalt load: share cuda0 1192914948 2635326024
+basalt load: weights 1243246596 3374781480
+basalt load: share cuda0 1243246596 2635326024
+basalt load: weights 1293578244 3374781480
+basalt load: share cuda0 1293578244 2635326024
+basalt load: weights 1343909892 3374781480
+basalt load: share cuda0 1343909892 2635326024
+basalt load: weights 1394241540 3374781480
+basalt load: share cuda0 1394241540 2635326024
+basalt load: weights 1444573188 3374781480
+basalt load: share cuda0 1444573188 2635326024
+basalt load: weights 1494904836 3374781480
+basalt load: share cuda0 1494904836 2635326024
+basalt load: weights 1530191880 3374781480
+basalt load: share cuda0 1530191880 2635326024
+basalt load: weights 1580032016 3374781480
+basalt load: share cuda0 1580032016 2635326024
+basalt load: weights 1621237784 3374781480
+basalt load: share cuda0 1621237784 2635326024
+basalt load: weights 1658200092 3374781480
+basalt load: share cuda0 1658200092 2635326024
+basalt load: weights 1708531740 3374781480
+basalt load: share cuda0 1708531740 2635326024
+basalt load: weights 1744871452 3374781480
+basalt load: share cuda0 1744871452 2635326024
+basalt load: weights 1795203100 3374781480
+basalt load: share cuda0 1795203100 2635326024
+basalt load: weights 1845534748 3374781480
+basalt load: share cuda0 1845534748 2635326024
+basalt load: weights 1886658600 3374781480
+basalt load: share cuda0 1886658600 2635326024
+basalt load: weights 1924038700 3374781480
+basalt load: share cuda0 1924038700 2635326024
+basalt load: weights 1961418804 3374781480
+basalt load: share cuda0 1961418804 2635326024
+basalt load: weights 2000347192 3374781480
+basalt load: share cuda0 2000347192 2635326024
+basalt load: weights 2044059716 3374781480
+basalt load: share cuda0 2044059716 2635326024
+basalt load: weights 2081439816 3374781480
+basalt load: share cuda0 2081439816 2635326024
+basalt load: weights 2118819920 3374781480
+basalt load: share cuda0 2118819920 2635326024
+basalt load: weights 2157748308 3374781480
+basalt load: share cuda0 2157748308 2635326024
+basalt load: weights 2201460832 3374781480
+basalt load: share cuda0 2201460832 2635326024
+basalt load: weights 2238840932 3374781480
+basalt load: share cuda0 2238840932 2635326024
+basalt load: weights 2276221032 3374781480
+basalt load: share cuda0 2276221032 2635326024
+basalt load: weights 2315149424 3374781480
+basalt load: share cuda0 2315149424 2635326024
+basalt load: weights 2358861952 3374781480
+basalt load: share cuda0 2358861952 2635326024
+basalt load: weights 2396242048 3374781480
+basalt load: share cuda0 2396242048 2635326024
+basalt load: weights 2433622148 3374781480
+basalt load: share cuda0 2433622148 2635326024
+basalt load: weights 2472550540 3374781480
+basalt load: share cuda0 2472550540 2635326024
+basalt load: weights 2516263064 3374781480
+basalt load: share cuda0 2516263064 2635326024
+basalt load: weights 2553643164 3374781480
+basalt load: share cuda0 2553643164 2635326024
+basalt load: weights 2591023264 3374781480
+basalt load: share cuda0 2591023264 2635326024
+basalt load: weights 2629951656 3374781480
+basalt load: share cuda0 2629951656 2635326024
+basalt load: share cuda0 2635326024 2635326024
+basalt load: into cuda1
+basalt load: weights 2668880456 3374781480
+basalt load: share cuda1 33554432 739455456
+basalt load: weights 2719212104 3374781480
+basalt load: share cuda1 83886080 739455456
+basalt load: weights 2769543752 3374781480
+basalt load: share cuda1 134217728 739455456
+basalt load: weights 2819875400 3374781480
+basalt load: share cuda1 184549376 739455456
+basalt load: weights 2870207048 3374781480
+basalt load: share cuda1 234881024 739455456
+basalt load: weights 2920538696 3374781480
+basalt load: share cuda1 285212672 739455456
+basalt load: weights 2960351816 3374781480
+basalt load: share cuda1 325025792 739455456
+basalt load: weights 3000980040 3374781480
+basalt load: share cuda1 365654016 739455456
+basalt load: weights 3038360140 3374781480
+basalt load: share cuda1 403034116 739455456
+basalt load: weights 3075740240 3374781480
+basalt load: share cuda1 440414216 739455456
+basalt load: weights 3113120344 3374781480
+basalt load: share cuda1 477794320 739455456
+basalt load: weights 3150500444 3374781480
+basalt load: share cuda1 515174420 739455456
+basalt load: weights 3187880548 3374781480
+basalt load: share cuda1 552554524 739455456
+basalt load: weights 3225260648 3374781480
+basalt load: share cuda1 589934624 739455456
+basalt load: weights 3262640752 3374781480
+basalt load: share cuda1 627314728 739455456
+basalt load: weights 3300020856 3374781480
+basalt load: share cuda1 664694832 739455456
+basalt load: weights 3337400956 3374781480
+basalt load: share cuda1 702074932 739455456
+basalt load: weights 3374781060 3374781480
+basalt load: share cuda1 739455036 739455456
+basalt load: share cuda1 739455456 739455456
+basalt museglimmer: gpu-mode tensor: STQ all-reduce over host memory, 425984 FP32 decode / 13631488 packed prompt values
+basalt museglimmer: gpu-mode tensor: CUDA0 and CUDA1 link over host memory
+basalt museglimmer: gpu-mode tensor: main head shared, card 0 words [0, 110592), card 1 words [110592, 202048), 64 words a row
+basalt museglimmer: KV pool: 0.31 GiB over the cards for the running slots' logits (118 MiB each at least), rings and cells, 8192 positions in all (6.9 KiB each)
+basalt load: weights 3374781480 3374781480
+basalt: gpus: RTX 5060 Ti layers 0-51 (tensor shard 0/2), embedding, head; RTX 5060 Ti layers 0-51 (tensor shard 1/2)
+basalt generate: sampling greedy
+basalt generate: batched prefill 163 tokens in 329 ms
+T 328
+T 19669
+T 200023
+T 51015
+T 410
+T 61933
+T 5071
+T 186875
+T 7970
+T 24
+T 14065
+T 3234
+T 1789
+T 26
+T 15671
+T 220
+T 5839
+T 6631
+T 26
+T 24302
+T 10021
+T 5370
+T 5839
+T 6631
+basalt generate: prompt 414 ms, 24 tokens in 160 ms
+basalt generate: drafts accepted by position: 3/3 3/3 3/3 3/3 3/3 2/3 2/3 1/3 1/3 1/3 1/3 1/3 0/3 0/3 0/3
+basalt generate: windows 3 of 9.00 tokens: 24 of 45 drafts accepted; draft 20.08 ms, verify 33.02 ms per window

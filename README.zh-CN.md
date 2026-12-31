@@ -23,12 +23,12 @@ tags:
 `Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt`
 的实测配置、启动参数、优化补丁与原始 A/B 数据。
 
-- **工作负载**：Basalt v0.11.0（源码基于 `jesdga95/basalt` PR #4358 的 `glimmer-tensor-exchange`，已重基到作者 head `47926217ce227e336016a66546c712e989493561`（2026-12-28）；第 3 节 A/B 表是在更早的快照 `ec81fa8223917b2872ca833ee140957e45f5faee` / `b9128949` 上测的）
+- **工作负载**：Basalt v0.11.0（源码基于 `jesdga95/basalt` PR #4358 的 `glimmer-tensor-exchange`；**2026-12-31** 把 main `c3500f696` 合入 PR head `6fd8293b9` 并把 STQ 提交重放到 `173a6d375`；2026-12-28 曾重基到 `47926217c`；第 3 节 A/B 表是在 `ec81fa8223917b2872ca833ee140957e45f5faee` / `b9128949` 上测的，2026-12-31 的 A/B 见 3.11）
 - **硬件**：2 × NVIDIA GeForce RTX 5060 Ti 16 GB，**两条槽都跑 PCIe 5.0 x8**；Ryzen 7 9700X；铭瑄 MS-iCraft B850 AIGA（BIOS E2.4D）；Windows 11 Pro；驱动 610.88
 - **模型**：`Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt`（STQ_PAIR1，h128 / 32Q / 2KV → GQA 16 / SWA 2048）
-- **GitHub 分支（代码）**：<https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor>（基于作者 head `47926217c`，4 个提交，见下）
+- **GitHub 分支（代码）**：<https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor>（基于 PR #4358 head `6fd8293b9` + main `c3500f696`，合并提交 `bb5c816a2`，共 5 个提交，tip `173a6d375`；见 3.11）
 - **GitHub 分享仓库（配置/补丁/数据）**：<https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti>
-- **验证状态**：本分支已重基到作者 head `47926217c`（合并 main `8d5b9b61a`）并在本机（Windows/CUDA 12.8）重新 clean build；通过三项贪心 bit-exact、`--max-running 2` 双并发；seeded top-k（20/100）、logprobs、GBNF 输出与 P1 逐字段一致；第四个提交 `7b4b17ad8` 另通过 8/8 路径逐字段验证（含 2232-token 多 chunk prompt，详见 3.8 与 3.10）。当前生产 bat 已指向 `basalt-stq-lanes.exe`（`7b4b17ad8`，`47926217c` 之上 4 个提交），切换前与旧生产 exe `ec81fa82` 逐字段 7/7 一致（报告 §4.10）。
+- **验证状态**：本分支已重基到作者 head `47926217c`（合并 main `8d5b9b61a`）并在本机（Windows/CUDA 12.8）重新 clean build；通过三项贪心 bit-exact、`--max-running 2` 双并发；seeded top-k（20/100）、logprobs、GBNF 输出与 P1 逐字段一致；第四个提交 `7b4b17ad8` 另通过 8/8 路径逐字段验证（含 2232-token 多 chunk prompt，详见 3.8 与 3.10）。当前生产 bat 已指向 `basalt-stq-lanes.exe`（`7b4b17ad8`，`47926217c` 之上 4 个提交），切换前与旧生产 exe `ec81fa82` 逐字段 7/7 一致（报告 §4.10）。**2026-12-31** 合入 main `c3500f696` 并适配 `geo.chunk`，重新编译后在 3 组贪心 fixture 上 bit-exact，生产 bat 已指向 `port-adapt\bin\basalt.exe`（`173a6d375`）。
 
 ## 0. 最新完整测试结果（2026-12-28）
 
@@ -38,6 +38,7 @@ tags:
 - **Rebase 后 ABBA（2026-12-28）**：在作者 head `47926217c` 上，基线 `8b7222076` vs 候选 `63e6b93ef`（第 2 轮稳定会话）：`basalt-bench` conv **+3.09%**、struct **+2.57%**、prose **+2.63%**（ms/window −3.00 / −2.51 / −2.56%），prefill 持平；prose/code prompt ABBA **+2.44% / +2.62%**；双卡功耗墙 180 W；原始 JSON/日志在 `bench/rebase_abba/`（报告 §4.8）。
 - **PR1 split vs tensor ABBA（2026-12-28）**：同一 exe `8b7222076`，A = `--gpu-mode split`，B = `--gpu-mode tensor`：conv **+27.53%**、struct **+30.45%**、prose **+29.20%**（ms/window −22.1 / −22.5 / −22.2%），pp16384 **+13.92%**、pp65536 **+20.73%**；prose/code prompt ABBA **+44.98% / +27.48%**；双卡 180 W；原始数据与脚本在 `bench/pr1_split_tensor_abba/`（报告 §4.9）。第一个 PR 说明同时点名三处 CUDA 12.8 本地构建改动。
 - **STQ prompt 双 lane + #3687（2026-12-29）**：`7b4b17ad8` 叠加在 `63e6b93ef` 上——两条 prompt 分块同时在飞、O/down 部分和逐片「边算边传」、按 #3687 跳过 drafter 读不到的 chunk 与末层输出。8/8 路径与 `63e6b93ef` 逐字段 bit-exact；长 prompt ABBA **+7.89%（~8.7k tok）/ +8.80%（~17.2k tok）**；短 prompt 已缓存时 decode 持平。已评估 Basalt v0.12.0，因 main 无 Muse tensor 支持**暂不整体升级**，只吸收 #3687 思路。原始数据在 `bench/stq_lanes/`（报告 §4.10）。
+- **主线适配（2026-12-31）**：把 main `c3500f696` 合入 PR #4358 head `6fd8293b9`（`bb5c816a2`），重放 4 个 STQ 提交（`eb609e758` / `73d342946` / `559ad38a8` / `5fa1e05c0`），新增 `173a6d375` 适配 main 的 `geo.chunk`（删除 `chunk_rows()`/`cap()`）。2xRTX 5060 Ti 上对比合并前构建：短 decode **118.2 -> 118.8 t/s（+0.5%）**、16K prefill **2,143 -> 2,166 t/s（+1.1%）**、16K 后 decode **95.2 -> 96.0 t/s（+0.8%）**、64K prefill **1,907 -> 1,916 t/s（+0.5%）**、64K 后 decode **69.6 -> 69.6（0%）**、贪心 hash 完全一致。上游本轮修复：`early_rows`（仅 84-SM 卡有效，36-SM 为 0）、`15044f509` prompt 跳过（我们的 `kv_only` 跳过已覆盖，总计约 +1%）、`d9b270ed2` >212,992-token 复用（本测试不触及）；长 prompt 阻塞并发会话上游仍未修。见 3.11 与 `MAIN_ADAPT_2026-12-31.md`。
 
 
 ## 1. 我们提交了什么
@@ -221,18 +222,36 @@ Prompt ABBA（temperature 0、1024 tokens、1 warmup + 6 rounds、`--max-running
 
 与 `63e6b93ef` 8/8 路径逐字段 bit-exact（短/中/长贪心、2232-token 多 chunk、seeded top-k、logprobs、GBNF、JSON schema）；短已缓存 prompt decode 无变化。原始 JSON、serve 日志与脚本在 `bench/stq_lanes/`；报告 §4.10。
 
+### 3.11 主线适配与 PR #4358 最新修复（2026-12-31）
+
+把 main `c3500f696` 合入 PR #4358 head `6fd8293b9`（合并提交 `bb5c816a2`），在其上重放 4 个 STQ 提交（`eb609e758` / `73d342946` / `559ad38a8` / `5fa1e05c0`），并新增 `173a6d375` 适配 main 的 `geo.chunk`（main 删除了 `chunk_rows()` / `PromptPath::cap()`）。补丁 `01`-`05` 在 `bb5c816a2` 上依次应用可逐字节复现 `173a6d375` 的 tree。
+
+同一 STQ 包、2xRTX 5060 Ti、`--gpu-mode tensor --kv int8 --spec 16`、贪心；旧 = 合并前构建（`7b4b17ad8` 树），新 = `173a6d375`：
+
+| 场景 | 旧 | 新 | 变化 |
+|---|---:|---:|---:|
+| 短 prompt decode，128 tok | 118.1 / 118.3 t/s | 118.8 / 118.8 t/s | **+0.5%** |
+| 16K prefill（16,542 tok） | 2,150 / 2,136 t/s | 2,171 / 2,162 t/s | **+1.1%** |
+| 16K 后 decode，64 tok | 95.4 / 95.1 t/s | 95.8 / 96.1 t/s | **+0.8%** |
+| 64K prefill（66,168 tok） | 1,907 t/s | 1,916 t/s | **+0.5%** |
+| 64K 后 decode，32 tok | 69.6 t/s | 69.6 t/s | 0% |
+| 贪心 hash（3 组） | `745782411869` / `495986361470` / `858008662377` | 相同 | bit-exact |
+
+本轮上游修复及在本机的效果：`tree_window` 行修复（已在本分支提交 3）；`early_rows` 切片修复（`6ef4b3b94`，84-SM 卡 +2.6~4.1%，36-SM 卡为 0）；prompt 跳过工作（`15044f509`，作者 NVFP4 为 16K +3.3% / 64K +6.9% / 128K +7.4%，但我们的 STQ 路径已有 `draft_reaches`/`kv_only` 跳过，总收益仅约 +1%）；>212,992-token 复用（`d9b270ed2`，本机 16K/64K 测试不触及）；长 prompt 阻塞并发会话（ParachutePeople）上游仍未修。详见 `MAIN_ADAPT_2026-12-31.md` 与 `bench/adapt_main/`。
+
 ## 4. 如何应用补丁
 
 ```bash
-# 取 PR #4358 的 glimmer-tensor-exchange（本工作基于此快照）
-git clone https://github.com/Anonym0usWork1221/basalt.git
+# 基线 tree：PR #4358 head 6fd8293b9 + main c3500f696（本分支上的合并提交 bb5c816a2）
+git clone https://github.com/MintoBHT1/basalt.git
 cd basalt
-git checkout 47926217ce227e336016a66546c712e989493561
+git checkout bb5c816a23a5ff906fd3c0f5fdb853f1b896004b
 
 git apply /path/to/patches/01-stq-pair1-tensor-mode.patch
 git apply /path/to/patches/02-fused-decode-allreduce.patch
 git apply /path/to/patches/03-headsplit-main-head.patch
 git apply /path/to/patches/04-stq-prompt-lanes.patch
+git apply /path/to/patches/05-adapt-main-geo-chunk.patch
 ```
 
 或直接使用 GitHub 分支：
@@ -245,7 +264,7 @@ git checkout FETCH_HEAD
 
 - 上游 `CONTRIBUTING.md` 要求单一 fast path、**不允许环境变量开关**，因此本仓库的补丁里 **没有** `BASALT_NO_HEAD_SPLIT` / `BASALT_NO_FUSED_*` / `BASALT_NO_BESIDE` 等环境开关；它们是本地 Windows A/B 测试构建里的二分调试开关，不属于提交代码。
 - 本地 Windows 构建使用 **CUDA 12.8**（上游默认 CUDA 13.0.2）；为在 CUDA 12.8 下编译，本地源码树另外打了 3 处与优化无关的兼容 hack（`vmm.cpp` 的 CUDA 13 属性常量、`window_gemm.cuh` 的 256-bit load 降级为两次 16B load、`release.yml` 的 CUDA 版本），这些 **不在补丁/分支里**，上游构建请按其官方 CUDA 13 工具链。Windows 本地 `build-4358n` 在修改公共头（`model.hpp`/`kernels.hpp`）后必须 `--clean-first` 重建，否则 ninja 头依赖不全导致 stale ABI（启动卡在 planning）。
-- 补丁已重基到 PR #4358 head `47926217c`（2026-12-28，更早的快照为 `b9128949` / `ec81fa82`）；若 #4358 再更新，可能需要在 `prompt.hpp` / `tensor.cpp` / `tensor_forward.cpp` 做少量上下文 rebase。
+- 补丁应用于 PR #4358 head `6fd8293b9` 合并 main `c3500f696` 之后的 tree（合并提交 `bb5c816a2`，2026-12-31；更早基线为 `47926217c` / `b9128949` / `ec81fa82`）；若 #4358 再更新，可能需要在 `prompt.hpp` / `tensor.cpp` / `tensor_forward.cpp` 做少量上下文 rebase。在 `bb5c816a2` 上依次应用 01-05 可逐字节复现 `173a6d375` 的 tree。
 
 ## 5. 文件说明
 
@@ -258,6 +277,10 @@ patches/01-stq-pair1-tensor-mode.patch   # STQ tensor 双卡支持（+0.4k 行�
 patches/02-fused-decode-allreduce.patch  # P1 融合 decode all-reduce（bit-exact）
 patches/03-headsplit-main-head.patch     # 主 LM Head 双卡切分（bit-exact）
 patches/04-stq-prompt-lanes.patch        # STQ prompt 双 lane + 分片边算边传 + #3687 跳工作（bit-exact）
+patches/05-adapt-main-geo-chunk.patch    # STQ prompt 跟随 main 的 geo.chunk（chunk_rows()/cap() 已删）
+MAIN_ADAPT_2026-12-31.md                 # 主线适配报告 + 2026-12-31 A/B 表
+GITHUB_PR4358_REPLY_2026-12-31.md        # 本轮 PR #4358 回复稿
+bench/adapt_main/                        # 2026-12-31 A/B 原始 JSON 与日志（旧 vs 新）
 bench/stq_lanes/                         # 8 路径 bit-exact 验证 + 长 prompt ABBA（报告 §4.10）
 bench/                                   # 原始 A/B JSON、探针日志（可复算上面的表）
 bench/newhead/                           # b9128949 重基验证：贪心 JSON、quality smoke JSON 与引擎日志

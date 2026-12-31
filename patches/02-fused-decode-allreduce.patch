@@ -26,7 +26,7 @@ index 29dede0f9..51f4a0f25 100644
  inline constexpr int kTpAllmaxMax = 64;
  
 diff --git a/src/kernels/cuda/tp_allreduce.cu b/src/kernels/cuda/tp_allreduce.cu
-index 9c6590565..38a7fa392 100644
+index fc5b1d369..02c68aefe 100644
 --- a/src/kernels/cuda/tp_allreduce.cu
 +++ b/src/kernels/cuda/tp_allreduce.cu
 @@ -1,6 +1,7 @@
@@ -296,7 +296,7 @@ index 9c6590565..38a7fa392 100644
  struct TpDmaBarrier {
      // Separate cache lines per rank avoid false sharing between the two host threads across the three rendezvous
      // (`sent`, `posted`, `summed`) of each sliced prompt all-reduce epoch.
-@@ -724,6 +977,33 @@ void tp_allreduce_f32(const float* in_local, float* out, int n_elems, const TpSy
+@@ -718,6 +971,33 @@ void tp_allreduce_f32(const float* in_local, float* out, int n_elems, const TpSy
      }
  }
  
@@ -331,7 +331,7 @@ index 9c6590565..38a7fa392 100644
      if (n_elems <= 0) return;
      if (n_elems > kTpAllmaxMax || n_elems > sync.max_f32_elems || sync.my_recv_f32 == nullptr) {
 diff --git a/src/models/museglimmer/tensor_forward.cpp b/src/models/museglimmer/tensor_forward.cpp
-index 6f66583ab..b76d47c96 100644
+index 761aeb464..171a7f46d 100644
 --- a/src/models/museglimmer/tensor_forward.cpp
 +++ b/src/models/museglimmer/tensor_forward.cpp
 @@ -464,21 +464,40 @@ void Session::tensor_layer(int l, int rank, int rows, bool tree) {

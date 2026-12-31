@@ -23,12 +23,12 @@ This repository contains **no model weights**. It shares a tested configuration,
 `Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt`
 on two 16 GB GPUs.
 
-- **Engine**: Basalt v0.11.0 (source based on `jesdga95/basalt` PR #4358's `glimmer-tensor-exchange`, rebased onto author head `47926217ce227e336016a66546c712e989493561` on 2026-12-28; the A/B tables in section 3 were measured on earlier snapshots `ec81fa8223917b2872ca833ee140957e45f5faee` / `b9128949`)
+- **Engine**: Basalt v0.11.0 (source based on `jesdga95/basalt` PR #4358's `glimmer-tensor-exchange`; **2026-12-31:** merged main `c3500f696` into PR head `6fd8293b9` and replayed the STQ commits through `173a6d375`; earlier rebase `47926217c` on 2026-12-28; the A/B tables in section 3 were measured on `ec81fa8223917b2872ca833ee140957e45f5faee` / `b9128949`, the 2026-12-31 A/B is in section 3.11)
 - **Hardware**: 2 × NVIDIA GeForce RTX 5060 Ti 16 GB, **both slots running PCIe 5.0 x8**; Ryzen 7 9700X; MAXSUN MS-iCraft B850 AIGA (BIOS E2.4D); Windows 11 Pro; driver 610.88
 - **Model**: `Muse-Glimmer-1.5-30B-Coder393-EfficientThink-STQ-3.00bpw-Attn3.50.basalt` (STQ_PAIR1, h128 / 32Q / 2KV → GQA 16 / SWA 2048)
-- **GitHub branch (code)**: <https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor> (4 commits on top of author head `47926217c`, see below)
+- **GitHub branch (code)**: <https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor> (5 commits on top of PR #4358 head `6fd8293b9` + main `c3500f696`, merge `bb5c816a2`, tip `173a6d375`; see 3.11)
 - **GitHub share repo (config / patches / data)**: <https://github.com/MintoBHT1/basalt-museglimmer-stq-2x5060ti>
-- **Verification status**: the branch was rebased onto author head `47926217c` (main `8d5b9b61a` merged) and rebuilt clean on this machine (Windows / CUDA 12.8). It passes the three greedy bit-exact checks, `--max-running 2` concurrent requests, seeded top-k (20/100), logprobs and GBNF; the fourth commit `7b4b17ad8` additionally passes 8/8 field-for-field checks including a 2232-token multi-chunk prompt (details in 3.8 and 3.10). The production bat now points at `basalt-stq-lanes.exe` (`7b4b17ad8`, 4 commits on `47926217c`), verified 7/7 field-for-field against the previous production exe `ec81fa82` before switching (report §4.10).
+- **Verification status**: the branch was rebased onto author head `47926217c` (main `8d5b9b61a` merged) and rebuilt clean on this machine (Windows / CUDA 12.8). It passes the three greedy bit-exact checks, `--max-running 2` concurrent requests, seeded top-k (20/100), logprobs and GBNF; the fourth commit `7b4b17ad8` additionally passes 8/8 field-for-field checks including a 2232-token multi-chunk prompt (details in 3.8 and 3.10). The production bat now points at `basalt-stq-lanes.exe` (`7b4b17ad8`, 4 commits on `47926217c`), verified 7/7 field-for-field against the previous production exe `ec81fa82` before switching (report §4.10). **2026-12-31:** merged main `c3500f696` and adapted to `geo.chunk`; rebuilt and re-verified bit-exact on three greedy fixtures, production bat now points at `port-adapt\bin\basalt.exe` (`173a6d375`).
 
 ## 0. Latest results (2026-12-28)
 
@@ -38,6 +38,7 @@ Author-matched `basalt-bench` matrix, upstream parity/CPU tests, `--kv int8` vs 
 - **Rebased ABBA (2026-12-28):** on author head `47926217c`, baseline `8b7222076` vs candidate `63e6b93ef` (clean session 2): `basalt-bench` conv **+3.09%**, struct **+2.57%**, prose **+2.63%** (ms/window −3.00 / −2.51 / −2.56%), prefill flat; prose/code prompt ABBA **+2.44% / +2.62%**; power limit 180 W on both GPUs; raw JSON and logs in `bench/rebase_abba/` (report §4.8).
 - **PR1 split vs tensor ABBA (2026-12-28):** same exe `8b7222076` (`1d5ec0265` + P1), A = `--gpu-mode split`, B = `--gpu-mode tensor`: conv **+27.53%**, struct **+30.45%**, prose **+29.20%** (ms/window −22.1 / −22.5 / −22.2%), pp16384 **+13.92%**, pp65536 **+20.73%**; prose/code prompt ABBA **+44.98% / +27.48%**; power limit 180 W; raw JSON, logs and scripts in `bench/pr1_split_tensor_abba/` (report §4.9). First-PR text also names the three CUDA 12.8 local build hacks.
 - **STQ prompt lanes + #3687 (2026-12-29):** `7b4b17ad8` on top of `63e6b93ef` — two prompt chunks in flight, sliced O/down partial produce overlapping PCIe, and #3687's `draft_reaches` / `kv_only` skips. 8/8 outputs bit-exact vs `63e6b93ef`; long-prompt ABBA **+7.89% (~8.7k tok) / +8.80% (~17.2k tok)**; short cached prompt decode unchanged. Basalt v0.12.0 was evaluated and **not** adopted wholesale (no Muse tensor support on main); only #3687's idea was absorbed. Raw data in `bench/stq_lanes/` (report §4.10).
+- **Main adaptation (2026-12-31):** merged main `c3500f696` into PR #4358 head `6fd8293b9` (`bb5c816a2`), replayed the four STQ commits (`eb609e758` / `73d342946` / `559ad38a8` / `5fa1e05c0`) and added `173a6d375` for main's `geo.chunk` (main removed `chunk_rows()`/`cap()`). On 2xRTX 5060 Ti vs the pre-merge build: short decode **118.2 -> 118.8 t/s (+0.5%)**, 16K prefill **2,143 -> 2,166 t/s (+1.1%)**, decode after 16K **95.2 -> 96.0 t/s (+0.8%)**, 64K prefill **1,907 -> 1,916 t/s (+0.5%)**, decode after 64K **69.6 -> 69.6 (0%)**, greedy hashes identical. Upstream fixes this round: `early_rows` (84-SM only, 0 here), `15044f509` prompt skips (already covered by our `kv_only` skips, ~+1% total), `d9b270ed2` >212,992-token reuse (not hit here); long-prompt concurrent-session blocking is still un-fixed upstream. See 3.11 and `MAIN_ADAPT_2026-12-31.md`.
 
 
 ## 1. What we ship
@@ -221,18 +222,36 @@ Uncached long prompts, 3 rounds per length, A1 → B1 → B2 → A2, `max_tokens
 
 8/8 bit-exact field comparison vs `63e6b93ef` (short/mid/long greedy, 2232-token multi-chunk, seeded top-k, logprobs, GBNF, JSON schema). Short cached prompts show no decode change. Raw JSON, serve logs and scripts: `bench/stq_lanes/`; report §4.10.
 
+### 3.11 Main adaptation and latest PR #4358 fixes (2026-12-31)
+
+Merged main `c3500f696` into PR #4358 head `6fd8293b9` (merge `bb5c816a2`), replayed the four STQ commits on top (`eb609e758` / `73d342946` / `559ad38a8` / `5fa1e05c0`), and added `173a6d375` for main's `geo.chunk` (main deleted `chunk_rows()` / `PromptPath::cap()`). Patches `01`-`05` apply on `bb5c816a2` and reproduce `173a6d375` tree-exactly.
+
+A/B on the same STQ pack, 2xRTX 5060 Ti, `--gpu-mode tensor --kv int8 --spec 16`, greedy; old = pre-merge build (`7b4b17ad8` tree), new = `173a6d375`:
+
+| Case | Old | New | Change |
+|---|---:|---:|---:|
+| Short prompt decode, 128 tok | 118.1 / 118.3 t/s | 118.8 / 118.8 t/s | **+0.5%** |
+| 16K prefill (16,542 tok) | 2,150 / 2,136 t/s | 2,171 / 2,162 t/s | **+1.1%** |
+| Decode after 16K, 64 tok | 95.4 / 95.1 t/s | 95.8 / 96.1 t/s | **+0.8%** |
+| 64K prefill (66,168 tok) | 1,907 t/s | 1,916 t/s | **+0.5%** |
+| Decode after 64K, 32 tok | 69.6 t/s | 69.6 t/s | 0% |
+| Greedy hashes (3 cases) | `745782411869` / `495986361470` / `858008662377` | identical | bit-exact |
+
+Upstream fixes in this round and their effect here: `tree_window` row fix (already in our commit 3), `early_rows` tile fix (`6ef4b3b94`, 84-SM only -> 0 here), prompt skip work (`15044f509`, author NVFP4 +3.3-7.4%, but our STQ path already had `draft_reaches`/`kv_only` skips -> only ~+1% total), >212,992-token prompt reuse (`d9b270ed2`, not hit at 16K/64K); long-prompt blocking of concurrent sessions (ParachutePeople) is still un-fixed upstream. Details and raw logs: `MAIN_ADAPT_2026-12-31.md`, `bench/adapt_main/`.
+
 ## 4. How to apply the patches
 
 ```bash
-# Fetch PR #4358's glimmer-tensor-exchange (the snapshot this work is based on)
-git clone https://github.com/Anonym0usWork1221/basalt.git
+# Base tree: PR #4358 head 6fd8293b9 + main c3500f696 (merge commit bb5c816a2 on this branch)
+git clone https://github.com/MintoBHT1/basalt.git
 cd basalt
-git checkout 47926217ce227e336016a66546c712e989493561
+git checkout bb5c816a23a5ff906fd3c0f5fdb853f1b896004b
 
 git apply /path/to/patches/01-stq-pair1-tensor-mode.patch
 git apply /path/to/patches/02-fused-decode-allreduce.patch
 git apply /path/to/patches/03-headsplit-main-head.patch
 git apply /path/to/patches/04-stq-prompt-lanes.patch
+git apply /path/to/patches/05-adapt-main-geo-chunk.patch
 ```
 
 Or use the GitHub branch directly:
@@ -245,7 +264,7 @@ git checkout FETCH_HEAD
 
 - Upstream `CONTRIBUTING.md` requires a single fast path and **forbids environment-variable switches**, so the patches here contain **no** `BASALT_NO_HEAD_SPLIT` / `BASALT_NO_FUSED_*` / `BASALT_NO_BESIDE` env switches; those are bisect-debug switches in local Windows A/B test builds, not part of the submitted code.
 - Local Windows builds use **CUDA 12.8** (upstream defaults to CUDA 13.0.2); to compile under CUDA 12.8 our local source tree carries 3 unrelated compatibility hacks (`vmm.cpp` CUDA 13 attribute constant, `window_gemm.cuh` 256-bit load downgraded to two 16B loads, `release.yml` CUDA version). These are **not in the patches/branch**; on upstream, use its official CUDA 13 toolchain. On Windows, after changing public headers (`model.hpp`/`kernels.hpp`) you must rebuild with `--clean-first`, otherwise ninja's incomplete header deps produce a stale ABI (startup hangs in planning).
-- The patches are rebased onto PR #4358 head `47926217c` (2026-12-28, with `b9128949` / `ec81fa82` as earlier bases); if #4358 moves again, a small context rebase in `prompt.hpp` / `tensor.cpp` / `tensor_forward.cpp` may be needed.
+- The patches apply on PR #4358 head `6fd8293b9` merged with main `c3500f696` (merge `bb5c816a2`, 2026-12-31; earlier bases `47926217c`, `b9128949`, `ec81fa82`); if #4358 moves again, a small context rebase in `prompt.hpp` / `tensor.cpp` / `tensor_forward.cpp` may be needed. Applying 01-05 on `bb5c816a2` reproduces `173a6d375` tree-exactly.
 
 ## 5. Files
 
@@ -258,6 +277,10 @@ patches/01-stq-pair1-tensor-mode.patch   # STQ tensor two-card support (+0.4k li
 patches/02-fused-decode-allreduce.patch  # P1 fused decode all-reduce (bit-exact)
 patches/03-headsplit-main-head.patch     # main LM head split across both cards (bit-exact)
 patches/04-stq-prompt-lanes.patch        # two STQ prompt lanes + sliced produce + #3687 skips (bit-exact)
+patches/05-adapt-main-geo-chunk.patch    # STQ prompt follows main's geo.chunk (chunk_rows()/cap() removed)
+MAIN_ADAPT_2026-12-31.md                 # main adaptation report + 2026-12-31 A/B table
+GITHUB_PR4358_REPLY_2026-12-31.md        # PR #4358 reply draft for this round
+bench/adapt_main/                        # 2026-12-31 A/B raw JSON and logs (old vs new)
 bench/stq_lanes/                         # 8-path bit-exact verification + long-prompt ABBA (report §4.10)
 bench/                                   # raw A/B JSON and probe logs (tables above reproducible)
 bench/newhead/                           # b9128949 rebase: greedy JSON, quality-suite smoke JSON and engine logs

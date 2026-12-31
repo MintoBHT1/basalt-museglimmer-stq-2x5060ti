@@ -1,0 +1,11 @@
+{"label": "old", "exe": "basalt-stq-lanes-lora-tp.exe", "rc": 0, "wall": 13.79, "prompt_ms": 286, "gen_tokens": 128, "gen_ms": 1084, "windows": 33, "tps": 3.88, "ntok": 128, "hash": "745782411869"}
+{"label": "new", "exe": "basalt.exe", "rc": 0, "wall": 6.99, "prompt_ms": 187, "gen_tokens": 128, "gen_ms": 1077, "windows": 33, "tps": 3.88, "ntok": 128, "hash": "745782411869"}
+{"label": "new", "exe": "basalt.exe", "rc": 0, "wall": 6.93, "prompt_ms": 187, "gen_tokens": 128, "gen_ms": 1077, "windows": 33, "tps": 3.88, "ntok": 128, "hash": "745782411869"}
+{"label": "old", "exe": "basalt-stq-lanes-lora-tp.exe", "rc": 0, "wall": 13.62, "prompt_ms": 250, "gen_tokens": 128, "gen_ms": 1082, "windows": 33, "tps": 3.88, "ntok": 128, "hash": "745782411869"}
+{"label": "old", "exe": "basalt-stq-lanes-lora-tp.exe", "rc": 0, "wall": 20.56, "prompt_ms": 7694, "gen_tokens": 64, "gen_ms": 671, "windows": 18, "tps": 3.56, "ntok": 64, "hash": "495986361470"}
+{"label": "new", "exe": "basalt.exe", "rc": 0, "wall": 13.98, "prompt_ms": 7618, "gen_tokens": 64, "gen_ms": 668, "windows": 18, "tps": 3.56, "ntok": 64, "hash": "495986361470"}
+{"label": "new", "exe": "basalt.exe", "rc": 0, "wall": 14.0, "prompt_ms": 7653, "gen_tokens": 64, "gen_ms": 666, "windows": 18, "tps": 3.56, "ntok": 64, "hash": "495986361470"}
+{"label": "old", "exe": "basalt-stq-lanes-lora-tp.exe", "rc": 0, "wall": 20.66, "prompt_ms": 7743, "gen_tokens": 64, "gen_ms": 673, "windows": 18, "tps": 3.56, "ntok": 64, "hash": "495986361470"}
+{"label": "old", "exe": "basalt-stq-lanes-lora-tp.exe", "rc": 0, "wall": 47.34, "prompt_ms": 34703, "gen_tokens": 32, "gen_ms": 460, "windows": 11, "tps": 3.36, "ntok": 32, "hash": "858008662377"}
+{"label": "new", "exe": "basalt.exe", "rc": 0, "wall": 40.67, "prompt_ms": 34542, "gen_tokens": 32, "gen_ms": 460, "windows": 11, "tps": 3.36, "ntok": 32, "hash": "858008662377"}
+DONE

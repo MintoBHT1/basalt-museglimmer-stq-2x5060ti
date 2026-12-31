@@ -1,17 +1,21 @@
-Code branch: 4 commits on top of author head 47926217ce227e336016a66546c712e989493561 (Anonym0usWork1221:glimmer-tensor-exchange, 2026-12-28; main 8d5b9b61a merged)
-(previous bases: b91289499a384f0ea87d7157f01f1d6e4141151e on 2026-12-27; ec81fa8223917b2872ca833ee140957e45f5faee earlier; rebased onto 47926217c on 2026-12-28 per PR #4358 review):
+Code branch: 5 commits on top of PR #4358 head 6fd8293b9d5a102dda4b8a0eee32fca4002d6839 merged with main c3500f696084c8be19189a17c2cd0c7ef59e65a9 (merge commit bb5c816a23a5ff906fd3c0f5fdb853f1b896004b, 2026-12-31):
 https://github.com/MintoBHT1/basalt/tree/museglimmer-stq-tensor
 
 Commits:
-- 1d5ec02653d1478ad90eb59c05dcffff650e1f9c  museglimmer: STQ_PAIR1 packs in two-card tensor mode
-- 8b7222076d64188e6bbbf1a57fb06b542ee68f93  museglimmer: fuse the decode all-reduce with add_norm_pack and ffn_end
-- 63e6b93ef6416e9c2077a73c54ccb4336e249a94  museglimmer: score the main head on both cards (candidate words, STQ port; Co-authored-by: Anonym0usWork1221; tree_window row1_ fix)
-- 8df40bc9fbe0ea3885d31d38f8bc46a82a3c2dcc  museglimmer: run two STQ prompt lanes and produce sliced partial sums in flight (local commit 7b4b17ad8, same tree/message)
+- bb5c816a23a5ff906fd3c0f5fdb853f1b896004b  Merge main c3500f696 into PR #4358 head 6fd8293b9
+- eb609e7587ceb942ff9c63ffa2d737885959c5ca  museglimmer: STQ_PAIR1 packs in two-card tensor mode
+- 73d342946e08f08814f996c54044deeaa3eacc65  museglimmer: fuse the decode all-reduce with add_norm_pack and ffn_end
+- 559ad38a8e1abba6500d9e9fd85f75e3332b9c7e  museglimmer: score the main head on both cards (candidate words, STQ port)
+- 5fa1e05c0a6524ac95fda40ba7be81f73f466f2e  museglimmer: run two STQ prompt lanes and produce sliced partial sums in flight
+- 173a6d375a116eb5fc3ec81211a5cea1da9c157c  museglimmer: follow main's geo.chunk in the STQ tensor prompt (drop removed chunk_rows()/cap())
 
-Base: 47926217ce227e336016a66546c712e989493561 (PR #4358 head, 2026-12-28; main 8d5b9b61a merged)
+Previous base (2026-12-28): 47926217ce227e336016a66546c712e989493561, with 4 commits 1d5ec0265 / 8b7222076 / 63e6b93ef / 7b4b17ad8 (fork 8df40bc9).
 
-Notes on the 2026-12-28 rebase onto 47926217c:
-- tree_window fix from the earlier ac0dfbb0 is part of commit 3 (63e6b93ef): moved rows only set `row1_`; card 1's rows stay where they are.
-- STQ prompt path adapted to the new main: token/position staging goes through `PromptPath::stage` (via `tensor_embed` / `positions`), the STQ path has no token copies or cleanup of its own, and prompt errors propagate to `prefill_chunk`'s `Session::drain_split_prompt_error`.
-- Patches against 47926217c: `patches/01-*.patch`, `patches/02-*.patch`, `patches/03-*.patch`, `patches/04-stq-prompt-lanes.patch`.
-- 2026-12-29: STQ prompt lanes + sliced produce + #3687 skips (local `7b4b17ad8` / fork `8df40bc9`); 8/8 bit-exact vs `63e6b93ef`; long-prompt ABBA +7.89% (~8.7k tok) / +8.80% (~17.2k tok). Basalt v0.12.0 evaluated, not adopted wholesale; only #3687's idea absorbed.
+Notes on the 2026-12-31 adaptation:
+- PR #4358 review fixes included in this base: tree_window row1_-only fix (ours, kept), early_rows tile fix (6ef4b3b94 / 6fd8293b9, no effect on 36-SM 5060 Ti), tensor prompt skips (15044f509, our STQ path already had draft_reaches/kv_only skips so only ~+0.5-1% total), long-prompt down-input reuse (d9b270ed2). The long-prompt concurrent-session blocking issue (ParachutePeople) is NOT fixed upstream yet and remains open.
+- Conflict resolution: model.cpp uses main's pack_.stq_trunk()/cut_.cards(); tensor.cpp keeps main's tensor_refusal()/tensor_fits() wrappers and our window_head_bytes1() terms; tensor_forward.cpp keeps main's tensor_prompt(..., drafted, kv_only) signature; prompt.cpp takes main's PromptPath staging/cleanup rules.
+- Follow-up commit 173a6d375 replaces the removed chunk_rows()/cap() with g.chunk / m.geo().chunk (main removed them).
+- Patches 01-05 in the share repo apply in order on a clean bb5c816a2 tree and reproduce 173a6d375 tree-exactly (tree 0aa212a2a4ad52e4c8d12d6169e42867c3404184).
+- A/B (old 7b4b17ad8 tree vs new 173a6d375, STQ pack, 2x5060 Ti tensor, int8 KV, spec 16, greedy): short decode 118.2 -> 118.8 t/s (+0.5%); 16K prefill 2143 -> 2166 t/s (+1.1%); decode after 16K 95.2 -> 96.0 t/s (+0.8%); 64K prefill 1907 -> 1916 t/s (+0.5%); decode after 64K 69.6 -> 69.6 (0%); greedy hashes identical. Details: MAIN_ADAPT_2026-12-31.md, raw data bench/adapt_main/.
+- Local Windows builds still use the 3 uncommitted CUDA 12.8 compatibility hacks (release.yml / vmm.cpp / window_gemm.cuh); they are NOT in the branch or patches.
+- Production bat updated to port-adapt\bin\basalt.exe (173a6d375), flags unchanged plus --vram-reserve-mib 864 for 1M int8 KV.
